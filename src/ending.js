@@ -25,6 +25,7 @@ function setEnding(data = readEnding()) {
   syncEnding();
 }
 function syncEnding() {
+  syncReplay();
   $('endingOn').checked = ending.enabled;
   $('endingPanel').hidden = $('tryEnding').hidden = !ending.enabled;
   $('endingLength').textContent = ending.enabled ? clockText(endingPlan(ending).n / FPS) : '';
@@ -107,6 +108,11 @@ function endingPlan(data) {
   if (!data.enabled) return null;
   const pages = [];
   let n = 0;
+  if (hasReplay()) {
+    const page = replayPlan(replayBoards(), replay.speed);
+    pages.push(page);
+    n = page.n;
+  }
   for (const key of Object.keys(sections)) {
     const lines = endingLines(data[key]);
     const count = Math.ceil(lines.length / 6);
@@ -158,58 +164,68 @@ function paintEnding(ctx, scene, frame) {
       );
     }
     g.globalAlpha = 1;
-    const enter = easeTitle(local / 30),
-      exit = easeTitle((page.n - local - 1) / 24);
-    const [title, caption] = sections[page.key];
-    const top = title ? 350 : Math.min(400, 486 - page.rows.length * 41);
-    const middle = title ? 602 : 508;
-    g.save();
-    g.globalAlpha = enter * exit;
-    if (title) {
-      text(caption, 960, 193, 30, accent, 'center');
-      g.font = '72px "Songti SC","SimSun",serif';
-      g.fillStyle = '#faf9ff';
+    if (page.key === 'replay') {
+      drawReplay(page, local, accent);
+      if (page.n < plan.n && local >= page.n - 30) {
+        g.globalAlpha = easeTitle((local - page.n + 30) / 29);
+        g.drawImage(sky, 0, 0);
+        g.fillStyle = '#08071e63';
+        g.fillRect(0, 0, 1920, 1080);
+      }
+    } else {
+      const enter = easeTitle(local / 30),
+        exit = easeTitle((page.n - local - 1) / 24);
+      const [title, caption] = sections[page.key];
+      const top = title ? 350 : Math.min(400, 486 - page.rows.length * 41);
+      const middle = title ? 602 : 508;
+      g.save();
+      g.globalAlpha = enter * exit;
+      if (title) {
+        text(caption, 960, 193, 30, accent, 'center');
+        g.font = '72px "Songti SC","SimSun",serif';
+        g.fillStyle = '#faf9ff';
+        g.textAlign = 'center';
+        g.fillText(title, 960, 291);
+      }
+      const extent = 650 * easeTitle(local / 38);
+      const stroke = g.createLinearGradient(300, 0, 1620, 0);
+      stroke.addColorStop(0, accent + '00');
+      stroke.addColorStop(0.5, accent + 'cc');
+      stroke.addColorStop(1, accent + '00');
+      for (const d of [-1, 1]) line(960 + d * 20, top, 960 + d * extent, top, stroke, 1.6);
+      starPoint(960, top, 13);
+      diamond(935, top, 2.7, accent);
+      diamond(985, top, 2.7, accent);
+      g.font = endFont;
+      g.fillStyle = '#fcfaff';
       g.textAlign = 'center';
-      g.fillText(title, 960, 291);
+      page.rows.forEach((row, i) => {
+        const a = easeTitle((local - 5 - i * 3) / 26);
+        g.globalAlpha = a * exit;
+        g.fillText(
+          row,
+          960,
+          middle + 18 + (i - (page.rows.length - 1) / 2) * 75 + 14 * (1 - a),
+          1480,
+        );
+      });
+      g.globalAlpha = easeTitle((local - 18) / 24) * exit;
+      if (page.key === 'message' && signature) {
+        text(
+          signature,
+          960,
+          middle + 130 + (page.rows.length - 1) * 37.5,
+          38,
+          accent,
+          'center',
+          false,
+          1100,
+        );
+      }
+      if (page.count > 1)
+        text(pad(page.index + 1) + '   /   ' + pad(page.count), 960, 975, 25, accent, 'center');
+      g.restore();
     }
-    const extent = 650 * easeTitle(local / 38);
-    const stroke = g.createLinearGradient(300, 0, 1620, 0);
-    stroke.addColorStop(0, accent + '00');
-    stroke.addColorStop(0.5, accent + 'cc');
-    stroke.addColorStop(1, accent + '00');
-    for (const d of [-1, 1]) line(960 + d * 20, top, 960 + d * extent, top, stroke, 1.6);
-    starPoint(960, top, 13);
-    diamond(935, top, 2.7, accent);
-    diamond(985, top, 2.7, accent);
-    g.font = endFont;
-    g.fillStyle = '#fcfaff';
-    g.textAlign = 'center';
-    page.rows.forEach((row, i) => {
-      const a = easeTitle((local - 5 - i * 3) / 26);
-      g.globalAlpha = a * exit;
-      g.fillText(
-        row,
-        960,
-        middle + 18 + (i - (page.rows.length - 1) / 2) * 75 + 14 * (1 - a),
-        1480,
-      );
-    });
-    g.globalAlpha = easeTitle((local - 18) / 24) * exit;
-    if (page.key === 'message' && signature) {
-      text(
-        signature,
-        960,
-        middle + 130 + (page.rows.length - 1) * 37.5,
-        38,
-        accent,
-        'center',
-        false,
-        1100,
-      );
-    }
-    if (page.count > 1)
-      text(pad(page.index + 1) + '   /   ' + pad(page.count), 960, 975, 25, accent, 'center');
-    g.restore();
     if (frame < 28 && previous) {
       g.globalAlpha = 1 - easeTitle(frame / 28);
       g.drawImage(previous, 0, 0);
@@ -263,18 +279,18 @@ function toggleEndingPause() {
   $('play').textContent = s.paused ? '▶ 播放' : 'Ⅱ 暂停';
   return true;
 }
-function previewEnding(demo = true) {
-  const plan = endingPlan(ending);
+function previewEnding(demo = true, plan = endingPlan(ending), start = 0) {
   const scene = endingScene(plan, demo ? null : copySheet(C));
   const layer = $('titles'),
     ctx = layer.getContext('2d');
-  const s = (endingPreview = { demo, clock: performance.now(), paused: 0 });
+  const s = (endingPreview = { demo, clock: performance.now() - start * 1000, paused: 0 });
   layer.hidden = false;
   $('tryEnding').textContent = '■ 停止';
   $('play').textContent = 'Ⅱ 暂停';
   if (endingFile) {
     s.url = URL.createObjectURL(endingFile);
     s.audio = new Audio(s.url);
+    if (start) s.audio.currentTime = start;
     s.audio.muted = video.muted;
     s.audio.volume = 0;
     playEndingAudio(s);

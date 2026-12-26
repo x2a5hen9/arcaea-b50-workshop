@@ -4,11 +4,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-const rules = ['boards','patterns','recognition','metadata','matching','search','timeline'].map(name =>
+const rules = ['boards','patterns','recognition','metadata','matching','search','timeline','replay'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut } = vm.runInNewContext(
-  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut})'
+const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut, pairCharts, validDay } = vm.runInNewContext(
+  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut,pairCharts,validDay})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -115,3 +115,15 @@ const nearlyFull = [...selected]
 nearlyFull[1] = {...selected[1],p:{start:8,end:10.99},n:179}
 assert.deepEqual(Array.from(cutBoundary(nearlyFull),x=>x.n),[179,90,90])
 console.log('OK: song range, chapter cuts, multi-page trimming and short clips')
+
+const chart=(value,difficulty,score)=>({art:[value,value,value],difficulty,score})
+const prev=[chart(10,'INS',95),chart(10,'FTR',97),chart(110,'BYD',93)]
+const now=[chart(11,'FTR',98),chart(112,'BYD',null),chart(11,'INS',95),chart(195,'ETR',96)]
+assert.deepEqual(Array.from(pairCharts(prev,now),m=>[m.from,m.kind]),[[1,'best'],[2,'same'],[0,'same'],[-1,'entry']])
+assert.equal(pairCharts(prev,[chart(10,'',99)])[0].kind,'unknown')
+assert.equal(pairCharts(prev,[chart(10,'BYD',97)])[0].kind,'entry')
+assert.ok(pairCharts([prev[0]],[prev[0],prev[0]]).every(m=>m.kind==='unknown'))
+assert.equal(validDay('2024-02-29T20:11'),true)
+assert.equal(validDay('2025-02-29T20:11'),false)
+assert.equal(validDay('2026-12-23T24:01'),false)
+console.log('OK: replay dates, reused jackets, score changes and ambiguous matches')

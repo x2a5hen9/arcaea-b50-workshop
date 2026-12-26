@@ -1274,3 +1274,113 @@ dialog details {
 #rangeTabs button {
   white-space: nowrap;
 }
+
+#replayRow {
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+#replayRow label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#replayOn {
+  width: 16px;
+  height: 16px;
+  accent-color: #ccb8ff;
+  margin: 0;
+}
+#manageReplay {
+  color: #cfbdff;
+  padding-right: 0;
+}
+#replayDialog {
+  width: min(895px, 95vw);
+  max-width: none;
+  background: #191b28;
+  border-color: #414360;
+}
+#replayTools {
+  margin: 15px 0;
+}
+#replayList {
+  max-height: 51vh;
+  overflow: auto;
+  border-block: 1px solid #38394c;
+}
+.boardLine {
+  display: grid;
+  grid-template-columns: 36px 2fr repeat(3, 1fr) 100px;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 3px;
+  min-width: 750px;
+}
+.boardLine canvas {
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+}
+.boardLine .row {
+  justify-content: center;
+  gap: 1px;
+  font-size: 13px;
+  color: #c9c1ed;
+}
+.boardLine button.slim {
+  padding: 3px 7px;
+  font-size: 17px;
+}
+.boardLine input {
+  font-size: 14px;
+  padding: 6px;
+  min-width: 0;
+  line-height: 1.6;
+  border-color: transparent;
+  background: #242637;
+  font-variant-numeric: tabular-nums;
+}
+.boardLine input:hover {
+  border-color: #4b4e6e;
+}
+.boardLine.headings {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #191b28;
+  color: #b7b6cc;
+  font-size: 13px;
+  padding-block: 10px;
+}
+.boardLine.headings span {
+  padding-left: 6px;
+}
+.boardLine:last-child {
+  background: #29263f;
+}
+#replayFoot {
+  margin-top: 16px;
+}
+#replayInfo {
+  color: #bdb8d9;
+}
+
+.fromBoard {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 33px;
+  height: 33px;
+  border: 0;
+}
+.fromBoard:is(:hover, :focus-visible)::after {
+  content: '▶';
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: #100b2cb8;
+  color: #fff;
+}

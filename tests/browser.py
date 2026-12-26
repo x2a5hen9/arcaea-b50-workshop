@@ -127,6 +127,51 @@ def check_range(page):
     page.wait_for_function('video.readyState>=2')
 
 
+def check_replay(page):
+    page.click('#lookTab')
+    page.check('#endingOn')
+    page.click('#manageReplay')
+    assert page.is_disabled('#exportReplay')
+    page.set_input_files('#oldBoards', {'name':'bad.jpg','mimeType':'image/jpeg','buffer':b'bad'})
+    page.wait_for_function("!busy && $('replayInfo').textContent.includes('跳过')")
+    # Make synthetic card sheets in memory, with neither player art nor local data.
+    page.evaluate("""async () => {
+      const c=document.createElement('canvas')
+      c.width=1700;c.height=1000
+      for (const day of ['12','11']) {
+        const ctx=c.getContext('2d')
+        ctx.fillStyle=day==='12'?'#454589':'#8190ef'
+        ctx.fillRect(0,0,1700,1000)
+        replay.items.push(await replayItem(c.toDataURL('image/webp'),{
+          date:'2024-10-'+day+'T16:00',ptt:'11.90000'
+        }))
+      }
+      replay.enabled=true;changeReplay();renderReplayList()
+    }""")
+    page.click('#sortBoards')
+    assert page.evaluate("replay.items[0].stamp.date==='2024-10-11T16:00'")
+    page.locator('.boardLine input[aria-label$="MAX PTT"]').last.fill('12.001')
+    page.select_option('#replaySpeed','1.5')
+    page.locator('#replayTitle').click()
+    assert page.evaluate("replay.stamp.ptt==='12.001' && !('replay' in packLook())")
+    page.locator('.fromBoard').last.click()
+    assert page.evaluate("!!endingPreview && performance.now()-endingPreview.clock>=3000")
+    page.click('#tryEnding')
+    page.fill('#endingText','测试')
+    assert page.evaluate("endingPlan(ending).pages[1].offset===390 && endingPlan(ending).n===630")
+    page.click('#manageReplay')
+    page.locator('button[title="移除"]').first.click()
+    assert page.evaluate('onlyReplayPlan().n===300')
+    page.keyboard.press('Escape')
+    page.uncheck('#replayOn')
+    assert page.evaluate('endingPlan(ending).n===240')
+    page.check('#replayOn')
+    page.click('#export')
+    assert page.inner_text('#makeMovie')=='导出片尾 MP4'
+    page.keyboard.press('Escape')
+    page.click('#editTab')
+
+
 def check(page, url, tmp):
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -398,12 +443,14 @@ def check(page, url, tmp):
     page.locator('#searchRows button').last.click()
     assert page.input_value('#songName') == 'Edited'
     page.keyboard.press('Escape')
+    check_replay(page)
     with page.expect_download() as saved:
         page.click('#save')
     page.reload()
     page.set_input_files('#project', saved.value.path())
     page.wait_for_function("tracks[49].meta.name==='Edited' && !dirty")
     assert page.evaluate('movies.size===0')
+    assert page.evaluate("hasReplay() && replay.stamp.ptt==='12.001' && replay.speed===1.5")
     page.fill('#review','自动恢复')
     page.wait_for_function('draftTimer===null')
     assert page.evaluate("async () => (await accessDraft('get')).tracks[49].pages[0].text") == '自动恢复'

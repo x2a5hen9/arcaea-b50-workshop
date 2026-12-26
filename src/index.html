@@ -233,6 +233,10 @@
             <button id="tryEnding" class="plain slim" hidden>▶ 预览片尾</button>
           </div>
           <div id="endingPanel" hidden>
+            <div id="replayRow" class="row" hidden>
+              <label><input type="checkbox" id="replayOn" />分表回溯</label>
+              <button id="manageReplay" class="slim plain">添加历史分表</button>
+            </div>
             <div class="editorSwitch" id="endingTabs" role="group" aria-label="片尾内容">
               <button data-section="sources">素材来源</button>
               <button data-section="thanks">鸣谢</button>
@@ -413,6 +417,34 @@
       <p id="aiNote" role="status"></p>
       <button id="aiApply" class="main">检查内容</button>
     </dialog>
+    <dialog id="replayDialog" aria-labelledby="replayTitle">
+      <form method="dialog" class="row">
+        <h2 id="replayTitle">分表回溯</h2>
+        <span class="sp"></span><button class="plain slim" aria-label="关闭">✕</button>
+      </form>
+      <div class="row" id="replayTools">
+        <button class="main" id="addBoards">＋ 添加分表</button>
+        <input
+          type="file"
+          id="oldBoards"
+          multiple
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+        />
+        <button id="sortBoards" class="slim plain">按时间排序</button><span class="sp"></span>
+        <select id="replaySpeed" aria-label="每张停留时长">
+          <option value="1.5">1.5 秒 / 张</option>
+          <option value="2.5">2.5 秒 / 张</option>
+          <option value="4">4 秒 / 张</option>
+        </select>
+      </div>
+      <div id="replayList"></div>
+      <div class="row" id="replayFoot">
+        <small id="replayInfo" role="status"></small><span class="sp"></span>
+        <button id="playReplay">预览</button
+        ><button class="main" id="exportReplay">导出回溯 MP4</button>
+      </div>
+    </dialog>
     <dialog id="exports" aria-labelledby="expTitle">
       <form method="dialog" class="row">
         <h2 id="expTitle">导出视频</h2>
@@ -476,6 +508,9 @@
           本机浏览器保留一份草稿。换设备前请保存工程，重开后重新选视频。旧版逐曲工程需先导入对应分表。
         </p>
         <p>「外观」可开启片头、章节转场和片尾。每十首一章，跳过空章。</p>
+        <p>
+          「片尾 → 分表回溯」批量添加旧表，当前分表放在最后。点曲绘从该表预览，时间和数值可修改。
+        </p>
         <p>片尾自动分页。可选本地音乐，重开工程需重选。</p>
         <p>外观文件可复用配色、图片、署名、PTT 和片头设置。</p>
       </details>
@@ -525,6 +560,7 @@
     <script src="core/matching.js"></script>
     <script src="core/search.js"></script>
     <script src="core/timeline.js"></script>
+    <script src="core/replay.js"></script>
     <script src="state.js"></script>
     <script src="stage.js"></script>
     <script src="turn.js"></script>
@@ -536,6 +572,8 @@
     <script src="jackets.js"></script>
     <script src="appearance.js"></script>
     <script src="titles.js"></script>
+    <script src="replay-stage.js"></script>
+    <script src="replay.js"></script>
     <script src="ending.js"></script>
     <script src="project.js"></script>
     <script src="draft.js"></script>

@@ -6,7 +6,7 @@ const difficultyColors = {
   FTR: [115, 47, 99],
   BYD: [148, 33, 56],
 };
-function readFeatures(canvas) {
+function readFeatures(canvas, withJackets = false) {
   const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
   return Array.from({ length: 50 }, (_, i) => {
     const base = (Math.floor(i / 5) * 100 * 1700 + (i % 5) * 340) * 4;
@@ -28,10 +28,17 @@ function readFeatures(canvas) {
       return a;
     }
     const strip = [0, 1, 2].map((c) => mean(102, 11, 3, 11, c));
+    const art = [];
+    if (withJackets) {
+      for (let y = 10; y < 90; y += 10)
+        for (let x = 11; x < 91; x += 10)
+          for (let k = 0; k < 3; k++) art.push(Math.round(mean(x, y, 10, 10, k)));
+    }
     const diffs = Object.keys(difficultyColors)
       .map((d) => [Math.hypot(...strip.map((v, i) => v - difficultyColors[d][i])), d])
       .sort((a, b) => a[0] - b[0]);
     return {
+      art,
       difficulty: diffs[0][0] < 27 && diffs[1][0] - diffs[0][0] > 4 ? diffs[0][1] : '',
       title: profile(110, 6, 60, 5, 3, 4),
       constant: profile(173, 60, 29, 14, 1, 1),
@@ -77,15 +84,19 @@ function estimatePtt(constant, score) {
   const points = Math.min(10000000, score) - 9800000;
   return Math.round((constant * 600000 + 720000 + points * (points < 0 ? 2 : 3)) / 60) / 10000;
 }
+function readScore(digits) {
+  const s = Number(digits.map((d) => d[0]).join(''));
+  return s <= 10010000 && s > 0 && digits.every(([, e, next]) => e < 7.5 && e < 0.55 * next)
+    ? s
+    : null;
+}
 function recognize(canvas) {
   return readFeatures(canvas).map((o) => {
     const [t, c, ...digits] = predict(o);
     const validLabel = t[1] < 2.1 && t[1] < 0.53 * t[2] && !t[0].includes('…');
     const name = validLabel ? t[0] : '';
     const constant = c[1] < 7.2 && c[1] < 0.95 * c[2] ? Number(c[0]) : null;
-    const s = Number(digits.map((d) => d[0]).join(''));
-    const score =
-      s <= 10010000 && s > 0 && digits.every((d) => d[1] < 7.5 && d[1] < 0.55 * d[2]) ? s : null;
+    const score = readScore(digits);
     return { name, difficulty: o.difficulty, constant, score, ptt: estimatePtt(constant, score) };
   });
 }

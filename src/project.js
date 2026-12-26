@@ -5,8 +5,7 @@ async function decode(url) {
   await img.decode();
   return img;
 }
-async function importBoard(file) {
-  if (busy) return;
+async function decodeBoard(file) {
   if (file.size > 32000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
     throw Error('请选择 32 MB 以内的 JPG、PNG 或 WebP 分表原图。');
   const url = URL.createObjectURL(file);
@@ -20,13 +19,22 @@ async function importBoard(file) {
     h = im.height;
   const format = boardFormat(w, h);
   if (!format) throw Error('请使用完整的 5 × 10 横版分表。暂不支持长图、旧版 B30 或裁剪图。');
-  if ((dirty || atlas) && !confirm('换表将清空逐曲内容和片尾，保留全片外观。继续吗？')) return;
+  return im;
+}
+async function importBoard(file) {
+  if (busy) return;
+  const im = await decodeBoard(file);
+  const { width: w, height: h } = im;
+  const format = boardFormat(w, h);
+  if ((dirty || atlas) && !confirm('换表会清空逐曲内容、回溯和片尾，保留全片外观。继续吗？'))
+    return;
   const a = createAtlas(im, format);
   studio();
   resetDownload();
   movies.clear();
   showMovie();
   atlas = a;
+  replay = blankReplay(readStamp(im));
   setEnding();
   tracks = recognize(atlas).map((meta) => ({ ...clean(), meta }));
   resetMatches();
@@ -81,6 +89,7 @@ function projectData() {
     player: $('player').value,
     look: packLook(),
     ending: { ...ending },
+    replay: packReplay(),
     rank,
     pg,
     tracks,
@@ -95,7 +104,7 @@ $('save').onclick = () => {
   msg('工程已保存，不含音视频。');
 };
 pick('load', 'project', async (f) => {
-  if (f.size > 52000000) throw Error('工程文件过大');
+  if (f.size > 160000000) throw Error('工程文件过大');
   const data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
   await openProject(data);
 });
@@ -134,6 +143,7 @@ async function openProject(data, recovering = false) {
   if (!legacy) await restoreJackets(list, fresh);
   const style = legacy ? null : await unpackLook(data.look);
   const credits = legacy ? null : readEnding(data.ending);
+  const historyData = legacy ? null : await unpackReplay(data.replay);
   let a = legacy ? atlas : null;
   if (!legacy && data.cards) {
     if (typeof data.cards !== 'string' || !data.cards.startsWith('data:image/png;base64,'))
@@ -170,6 +180,7 @@ async function openProject(data, recovering = false) {
   atlas = a;
   if (!legacy) {
     setLook(style, data.player);
+    replay = historyData;
     setEnding(credits);
   }
   switchEditor(false);

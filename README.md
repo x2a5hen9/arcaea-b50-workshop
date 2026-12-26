@@ -44,6 +44,15 @@ python -B build.py
 
 「保存外观」导出独立的 JSON，含署名、PTT、片头设置、背景、头像和徽章，不含分表、曲绘、视频或点评。可在其他工程「套用外观」。分享前请检查个人信息和图片授权。
 
+## 分表回溯
+
+先导入最新一张完整分表。在「外观 → 片尾 → 分表回溯」一次选择或拖入最多 60 张旧表。当前分表固定在最后。支持的版式与主分表相同。
+
+- 默认按查询时间排序。点曲绘从这一张开始预览，箭头调整顺序。请校对时间、MAX PTT、B10 和 B50 均值。小图、换字体或其他版式可能识别不准，无法读取的数值可手填。
+- 用曲绘和难度色条匹配相邻两张表，粉紫标记在榜提分，青色标记新入榜。模糊或重复的曲绘可能无法对应，无法判定的分数不标提分。
+- 「导出回溯 MP4」可单独出片，无需谱面视频。整片导出时，勾选的回溯在最后一首与鸣谢等文字之间播放。音乐沿用片尾设置。最后一张额外停留 2 秒。
+- 历史成绩卡会压缩后存进工程和本地草稿，不写入外观文件。分享工程前请检查个人成绩与查询时间。
+
 ## 素材库
 
 导入 Yurisaki 五列十行的完整 B50 原图，打开「素材库」并选择视频文件夹。文件名如 `Testify [BYD 12] 谱面确认.mp4`、`B11-Testify.mp4` 或 `B11.mp4`。按曲名匹配时可跨排名复用。没有难度标签的文件请核对版本。重名、难度冲突或缺视频时，可筛选「未匹配」手选，也可以导出清单。
@@ -63,6 +72,7 @@ python -B build.py
 | 找谱、搜索链接和提示词 | [core/search.js](src/core/search.js)、[search.js](src/search.js) |
 | 素材库、手选记录、AI 补全 | [library.js](src/library.js) |
 | 视频文件名识别与重号处理 | [core/matching.js](src/core/matching.js) |
+| 分表回溯 | [识别与匹配](src/core/replay.js)、[导入与排序](src/replay.js)、[动画](src/replay-stage.js) |
 | 片头、章节、片尾与曲绘 | [ending.js](src/ending.js)、[titles.js](src/titles.js)、[jackets.js](src/jackets.js) |
 | 翻页预览与导出 | [turn.js](src/turn.js) |
 | 曲目排序、页码、时间与连续片段 | [core/timeline.js](src/core/timeline.js) |

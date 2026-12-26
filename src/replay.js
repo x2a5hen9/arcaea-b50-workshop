@@ -1,0 +1,303 @@
+'use strict';
+const maxBoards = 60;
+function blankReplay(stamp) {
+  return { enabled: false, speed: 2.5, items: [], stamp: safeStamp(stamp) };
+}
+let replay = blankReplay();
+const lastPrints = new WeakMap();
+function safeStamp(s) {
+  const result = { date: validDay(s?.date) ? s.date : '' };
+  for (const k of ['ptt', 'b10', 'b50']) {
+    const n = s?.[k];
+    result[k] =
+      typeof n === 'string' && /^\d{1,2}(\.\d{1,5})?$/.test(n) && Number(n) <= 25 ? n : '';
+  }
+  return result;
+}
+function replayBoards() {
+  if (!atlas) return [];
+  if (!lastPrints.has(atlas)) lastPrints.set(atlas, chartPrints(atlas));
+  return [...replay.items, { stamp: replay.stamp, sheet: atlas, prints: lastPrints.get(atlas) }];
+}
+function hasReplay() {
+  return !!(atlas && replay.enabled && replay.items.length);
+}
+function packReplay() {
+  const { enabled, speed, stamp, items } = replay;
+  return { enabled, speed, stamp, items: items.map(({ stamp, src }) => ({ stamp, src })) };
+}
+async function replayItem(src, stamp) {
+  if (typeof src !== 'string' || src.length > 1450000 || !src.startsWith('data:image/webp;base64,'))
+    throw Error('历史分表图片无效');
+  const sheet = await decode(src);
+  if (sheet.width !== 1700 || sheet.height !== 1000) throw Error('历史分表尺寸有误');
+  const c = document.createElement('canvas');
+  c.width = 1700;
+  c.height = 1000;
+  c.getContext('2d').drawImage(sheet, 0, 0);
+  return { sheet, src, stamp: safeStamp(stamp), prints: chartPrints(c) };
+}
+async function unpackReplay(raw) {
+  const next = blankReplay(raw?.stamp);
+  if (raw == null) return next;
+  if (!Array.isArray(raw.items) || raw.items.length > maxBoards) throw Error('历史分表数量有误');
+  for (const item of raw.items) next.items.push(await replayItem(item.src, item.stamp));
+  next.enabled = raw.enabled === true && !!next.items.length;
+  if ([1.5, 2.5, 4].includes(raw.speed)) next.speed = raw.speed;
+  return next;
+}
+function syncReplay() {
+  $('replayRow').hidden = !atlas;
+  $('replayOn').checked = hasReplay();
+  $('manageReplay').textContent = replay.items.length
+    ? '共 ' + (replay.items.length + 1) + ' 张 · 编辑'
+    : '添加历史分表';
+  $('replaySpeed').value = String(replay.speed);
+}
+function changeReplay() {
+  editEnding();
+}
+function renderReplayList(notice = '') {
+  const rows = $('replayList');
+  rows.replaceChildren();
+  const boards = replayBoards();
+  const headings = document.createElement('div');
+  headings.className = 'boardLine headings';
+  for (const title of ['', '查询时间', 'MAX PTT', 'B10 平均', 'B50 平均', '']) {
+    const cell = document.createElement('span');
+    cell.textContent = title;
+    headings.append(cell);
+  }
+  rows.append(headings);
+  let reversed = false;
+  for (const [i, { sheet, stamp }] of boards.entries()) {
+    const final = i === boards.length - 1;
+    const line = document.createElement('div');
+    line.className = 'boardLine';
+    const icon = document.createElement('canvas');
+    icon.width = 60;
+    icon.height = 60;
+    icon.getContext('2d').drawImage(sheet, 5, 5, 90, 90, 0, 0, 60, 60);
+    const start = document.createElement('button');
+    start.className = 'fromBoard';
+    start.title = '从这里预览';
+    start.setAttribute('aria-label', '从第 ' + (i + 1) + ' 张预览');
+    start.disabled = boards.length < 2;
+    start.append(icon);
+    start.onclick = () => {
+      $('replayDialog').close();
+      previewEnding(true, onlyReplayPlan(), i * replay.speed);
+    };
+    line.append(start);
+    if (i && stamp.date && stamp.date < boards[i - 1].stamp.date) reversed = true;
+    for (const [k, name] of [
+      ['date', '查询时间'],
+      ['ptt', 'MAX PTT'],
+      ['b10', 'B10 平均'],
+      ['b50', 'B50 平均'],
+    ]) {
+      const input = document.createElement('input');
+      input.setAttribute('aria-label', '第 ' + (i + 1) + ' 张 ' + name);
+      if (k === 'date') input.type = 'datetime-local';
+      else {
+        input.inputMode = 'decimal';
+        input.maxLength = 8;
+        input.placeholder = '未识别';
+      }
+      input.value = stamp[k];
+      input.onchange = () => {
+        const v = input.value.trim();
+        const valid = safeStamp({ [k]: v })[k];
+        if (v && !valid) {
+          input.value = stamp[k];
+          $('replayInfo').textContent = '请检查时间或数值，最多 5 位小数';
+          return;
+        }
+        input.value = stamp[k] = valid;
+        changeReplay();
+      };
+      line.append(input);
+    }
+    const controls = document.createElement('div');
+    controls.className = 'row';
+    if (final) controls.textContent = '当前分表';
+    else
+      for (const [label, action, d] of [
+        ['↑', '上移', -1],
+        ['↓', '下移', 1],
+        ['×', '移除', 0],
+      ]) {
+        const b = document.createElement('button');
+        b.className = 'slim plain';
+        b.textContent = label;
+        b.title = action;
+        b.setAttribute('aria-label', action + '第 ' + (i + 1) + ' 张');
+        b.disabled = i + d < 0 || i + d >= replay.items.length;
+        b.onclick = () => {
+          const [item] = replay.items.splice(i, 1);
+          if (d) replay.items.splice(i + d, 0, item);
+          if (!replay.items.length) replay.enabled = false;
+          changeReplay();
+          renderReplayList();
+        };
+        controls.append(b);
+      }
+    line.append(controls);
+    rows.append(line);
+  }
+  const empty = !replay.items.length;
+  $('playReplay').disabled = $('exportReplay').disabled = empty;
+  $('sortBoards').disabled = replay.items.length < 2;
+  $('addBoards').disabled = replay.items.length >= maxBoards;
+  $('replayInfo').textContent =
+    notice ||
+    (empty
+      ? '添加旧表，当前分表自动收尾'
+      : reversed
+        ? '请核对时间顺序'
+        : boards.length + ' 张 · ' + clockText(boards.length * replay.speed + 2));
+}
+function manageReplay() {
+  cancelPreview();
+  video.pause();
+  renderReplayList();
+  $('replayDialog').showModal();
+}
+$('manageReplay').onclick = manageReplay;
+$('replayOn').onchange = () => {
+  if (!replay.items.length) {
+    $('replayOn').checked = false;
+    manageReplay();
+    return;
+  }
+  replay.enabled = $('replayOn').checked;
+  changeReplay();
+};
+$('replaySpeed').onchange = () => {
+  replay.speed = Number($('replaySpeed').value);
+  changeReplay();
+  renderReplayList();
+};
+function orderBoards() {
+  replay.items.sort((a, b) => (a.stamp.date || 'z').localeCompare(b.stamp.date || 'z'));
+}
+$('sortBoards').onclick = () => {
+  orderBoards();
+  changeReplay();
+  renderReplayList();
+};
+$('addBoards').onclick = () => $('oldBoards').click();
+$('oldBoards').onchange = () => {
+  const files = [...$('oldBoards').files];
+  $('oldBoards').value = '';
+  addBoards(files);
+};
+$('replayDialog').ondrop = (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  addBoards([...e.dataTransfer.files]);
+};
+
+function sameBoard(a, b) {
+  if (a.stamp.date && b.stamp.date && a.stamp.date !== b.stamp.date) return false;
+  return a.prints.every((x, i) => {
+    const y = b.prints[i];
+    return (
+      (x.score == null || y.score == null || x.score === y.score) &&
+      jacketDistance(x.art, y.art) < 12
+    );
+  });
+}
+async function loadOldBoard(file) {
+  const im = await decodeBoard(file);
+  const a = createAtlas(im, boardFormat(im.width, im.height));
+  let src = a.toDataURL('image/webp', 0.92);
+  if (src.length > 1450000) src = a.toDataURL('image/webp', 0.78);
+  const item = await replayItem(src, readStamp(im));
+  if (
+    !item.stamp.date &&
+    !item.stamp.ptt &&
+    item.prints.filter((x) => x.score !== null).length < 10
+  )
+    throw Error('无法识别分表');
+  return item;
+}
+async function addBoards(files) {
+  if (!files.length || busy || !atlas) return;
+  const job = $('job'),
+    heading = job.querySelector('h2'),
+    old = heading.textContent;
+  const pending = [];
+  const known = replayBoards();
+  let skipped = 0,
+    duplicate = 0,
+    current = null;
+  busy = true;
+  abort = false;
+  heading.textContent = '读取分表';
+  $('progress').max = files.length;
+  $('progress').value = 0;
+  job.showModal();
+  try {
+    for (const [i, file] of files.entries()) {
+      if (abort) break;
+      $('jobInfo').textContent = i + 1 + ' / ' + files.length + '　' + file.name;
+      if (replay.items.length + pending.length >= maxBoards) {
+        skipped += files.length - i;
+        break;
+      }
+      try {
+        const item = await loadOldBoard(file);
+        const existing = known.find((b) => sameBoard(item, b));
+        if (existing) {
+          if (existing.sheet === atlas) current = item.stamp;
+          duplicate++;
+        } else {
+          pending.push(item);
+          known.push(item);
+        }
+      } catch {
+        skipped++;
+      }
+      $('progress').value = i + 1;
+    }
+    if (abort) return;
+    if (current)
+      for (const key of Object.keys(current))
+        if (!replay.stamp[key]) replay.stamp[key] = current[key];
+    if (pending.length) {
+      replay.items.push(...pending);
+      replay.enabled = true;
+      orderBoards();
+    }
+    if (pending.length || current) changeReplay();
+    const notice = [
+      pending.length ? '已添加 ' + pending.length + ' 张' : '',
+      duplicate ? '重复 ' + duplicate + ' 张' : '',
+      skipped ? '跳过 ' + skipped + ' 张' : '',
+    ];
+    renderReplayList(notice.filter(Boolean).join(' · '));
+  } finally {
+    busy = false;
+    job.close();
+    heading.textContent = old;
+  }
+}
+function onlyReplayPlan() {
+  const page = replayPlan(replayBoards(), replay.speed);
+  return { pages: [page], n: page.n };
+}
+$('playReplay').onclick = () => {
+  $('replayDialog').close();
+  previewEnding(true, onlyReplayPlan());
+};
+$('exportReplay').onclick = () => {
+  if (ending.audio && !endingFile) {
+    $('replayDialog').close();
+    chooseEndingAudio();
+    return;
+  }
+  $('replayDialog').close();
+  const plan = onlyReplayPlan();
+  makeMP4([], plan.n, plan, 'B50-分表回溯.mp4');
+};

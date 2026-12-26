@@ -2,6 +2,12 @@
 function pagePlan(single) {
   return planClips(tracks, movies, single ? { rank, pg } : null);
 }
+function chooseEndingAudio() {
+  $('exports').close();
+  switchEditor(true);
+  $('pickEndingAudio').scrollIntoView({ block: 'center' });
+  $('pickEndingAudio').click();
+}
 function jumpTo(x, el) {
   $('exports').close();
   switchEditor(false);
@@ -62,6 +68,17 @@ function planUI(mode = 'allClips') {
     note.textContent = caption;
     note.hidden = !caption;
   }
+  if (mode === 'allClips' && !list.length && ending.enabled && hasReplay()) {
+    const tail = endingPlan(ending);
+    if (ending.audio && !endingFile)
+      return prompt('请重新选择片尾音乐', '去选择音乐', chooseEndingAudio, ending.audio);
+    return prompt(
+      '仅片尾 · ' + clockText(tail.n / FPS),
+      '导出片尾 MP4',
+      () => makeMP4([], tail.n, tail, 'B50-片尾.mp4'),
+      '含分表回溯',
+    );
+  }
   if (range && !list.length) {
     const r = rank <= from && rank >= to ? rank : from;
     return prompt('所选曲目还没有片段', '去选段', () =>
@@ -106,17 +123,7 @@ function planUI(mode = 'allClips') {
   }
   const tail = mode === 'allClips' ? endingPlan(ending) : null;
   if (tail && ending.audio && !endingFile) {
-    return prompt(
-      '请重新选择片尾音乐',
-      '去选择音乐',
-      () => {
-        $('exports').close();
-        switchEditor(true);
-        $('pickEndingAudio').scrollIntoView({ block: 'center' });
-        $('pickEndingAudio').click();
-      },
-      ending.audio,
-    );
+    return prompt('请重新选择片尾音乐', '去选择音乐', chooseEndingAudio, ending.audio);
   }
   const total = movieFrames(list) + (tail?.n || 0),
     count = new Set(list.map((x) => x.r)).size;
@@ -147,7 +154,7 @@ function planUI(mode = 'allClips') {
     '1080p · 60 帧 · 保留原声' +
       (list[0].lead?.intro ? ' · 片头' : '') +
       (list.some((x) => x.lead?.chapter) ? ' · 章节转场' : '') +
-      (tail ? ' · 片尾' : '') +
+      (tail ? (hasReplay() ? ' · 回溯与片尾' : ' · 片尾') : '') +
       (!single &&
       !cut &&
       list.length < tracks.slice(to - 1, from).reduce((n, t) => n + t.pages.length, 0)
