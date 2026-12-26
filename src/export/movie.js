@@ -62,9 +62,8 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
     await source?.return();
   }
 }
-async function makeMP4(list, total, tail = null) {
-  const M = Mediabunny,
-    name = (currentOnly ? 'B' + rank + '-第' + (pg + 1) + '页' : 'B50-逐曲分析') + '.mp4';
+async function makeMP4(list, total, tail, name) {
+  const M = Mediabunny;
   let writer = null,
     outputFile = null,
     active = null,
@@ -106,7 +105,6 @@ async function makeMP4(list, total, tail = null) {
       checkStop();
       active = x;
       step = '检查视频';
-      render(x.r, x.j);
       if (!checked.has(x.file)) {
         info.textContent = '检查 B' + x.r + ' 的视频…';
         input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(x.file) });
@@ -330,7 +328,7 @@ async function makeMP4(list, total, tail = null) {
         ? e.message
         : step + '失败，请检查素材或选择其他保存位置。');
     if (active) go(active.r, active.j);
-    $('rangeTabs').hidden = true;
+    $('rangeTabs').hidden = $('songRangeBox').hidden = $('untrimmed').hidden = true;
     $('status').textContent = error;
     if (job.open) job.close();
     if (!$('exports').open) $('exports').showModal();

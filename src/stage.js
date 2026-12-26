@@ -89,7 +89,12 @@ function sample(r, x, y) {
   text("09'920'000", x + 206, y + 119, 64, '#1b2132');
   text('FUTURE   10.9     /     PTT   12.7000', x + 210, y + 166, 24, '#665883');
 }
-function note(s, ink, accent, size = 32) {
+// Measure a page once, including bold runs. Playback and export checks reuse that layout.
+const noteCache = new WeakMap();
+function layoutNote(page, size = 32) {
+  const s = page.text;
+  const saved = noteCache.get(page);
+  if (saved?.s === s) return saved;
   let lines = [[]],
     width = 0;
   for (const part of s.split(/(\*\*[^*\n]+\*\*)/g)) {
@@ -110,8 +115,14 @@ function note(s, ink, accent, size = 32) {
       width += w;
     }
   }
-  if (lines.length > 9 && size === 32) return note(s, ink, accent, 30);
-  if (lines.length > 10 && size === 30) return note(s, ink, accent, 28);
+  if (lines.length > 9 && size === 32) return layoutNote(page, 30);
+  if (lines.length > 10 && size === 30) return layoutNote(page, 28);
+  const layout = { s, lines, size };
+  noteCache.set(page, layout);
+  return layout;
+}
+function note(page, ink, accent) {
+  const { lines, size } = layoutNote(page);
   const spacing = Math.min(50, Math.floor(362 / Math.max(1, Math.min(11, lines.length) - 1)));
   for (const [i, chars] of lines.slice(0, 11).entries())
     for (const [ch, d, b] of chars)
@@ -386,7 +397,7 @@ function draw(r = rank, j = pg, live = true) {
   text('逐曲锐评', 1296, 428, 32, ink, 'left', true);
   text(pad(j + 1) + '  /  ' + pad(row.pages.length), 1824, 426, 24, m, 'right');
   line(1260, 455, 1830, 455, m + '55', 2);
-  const n = note(row.pages[j].text, ink, m);
+  const n = note(row.pages[j], ink, m);
   if (row.rating || row.date) box(1214, 914, 662, 90, paper + 'e8');
   if (row.rating) {
     text('推荐', 1246, 969, 25, ink);

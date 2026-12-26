@@ -1247,3 +1247,30 @@ dialog details {
 #endingPanel #pickEndingAudio.missing {
   color: #ffcc92;
 }
+#songRangeBox .row {
+  flex-wrap: nowrap;
+}
+#songRangeBox select {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  padding: 8px;
+}
+#cutOption {
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+  align-items: center;
+  cursor: pointer;
+  font-size: 14px;
+  color: #d6ccf2;
+}
+#cutOnly {
+  accent-color: #cbb8ff;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+#rangeTabs button {
+  white-space: nowrap;
+}

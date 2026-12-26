@@ -1,5 +1,4 @@
 'use strict';
-let currentOnly = false;
 function pagePlan(single) {
   return planClips(tracks, movies, single ? { rank, pg } : null);
 }
@@ -14,13 +13,13 @@ function jumpTo(x, el) {
     $(el).scrollIntoView({ block: 'nearest' });
   }
 }
-function checkReviews(single) {
+function checkReviews(single, from, to) {
   const box = $('untrimmed'),
     links = box.querySelector('.row');
   links.replaceChildren();
   box.open = false;
   if (!single) {
-    for (let r = tracks.length; r >= 1; r--) {
+    for (let r = from; r >= to; r--) {
       const pages = tracks[r - 1].pages;
       for (const [j, p] of pages.entries()) {
         if (!p.text.trim() || positioned(p)) continue;
@@ -35,15 +34,26 @@ function checkReviews(single) {
   box.hidden = !links.childElementCount;
   box.querySelector('summary').textContent = links.childElementCount + ' 页点评未选好片段';
 }
-function planUI(single = false) {
-  checkReviews(single);
-  currentOnly = single;
-  $('thisClip').textContent =
-    '当前页 · B' + rank + (track().pages.length > 1 ? ' 第' + (pg + 1) + '页' : '');
-  $('thisClip').setAttribute('aria-pressed', String(single));
-  $('allClips').setAttribute('aria-pressed', String(!single));
-  const list = single ? pagePlan(true) : withLeads(pagePlan(false), look),
-    btn = $('makeMovie'),
+function planUI(mode = 'allClips') {
+  const single = mode === 'thisClip',
+    range = mode === 'someClips';
+  const from = range ? Number($('rankFrom').value) : 50;
+  const to = range ? Number($('rankTo').value) : 1;
+  checkReviews(single, from, to);
+  for (const tab of $('rangeTabs').children)
+    tab.setAttribute('aria-pressed', String(tab.id === mode));
+  $('songRangeBox').hidden = !range;
+  const clips = pagePlan(single);
+  const selection = range
+    ? songRange(clips, from, to, look)
+    : single
+      ? clips
+      : withLeads(clips, look);
+  const pair = range && canCut(selection);
+  $('cutOption').hidden = !pair;
+  const cut = pair && $('cutOnly').checked;
+  const list = cut ? cutBoundary(selection) : selection;
+  const btn = $('makeMovie'),
     note = $('expNote');
   function prompt(title, label, action, caption = '') {
     $('scope').textContent = title;
@@ -51,6 +61,12 @@ function planUI(single = false) {
     btn.onclick = action;
     note.textContent = caption;
     note.hidden = !caption;
+  }
+  if (range && !list.length) {
+    const r = rank <= from && rank >= to ? rank : from;
+    return prompt('所选曲目还没有片段', '去选段', () =>
+      jumpTo({ r, j: 0 }, movies.has(r) ? 'seek' : 'pick'),
+    );
   }
   const first = list[0] || { r: rank, j: pg, file: movies.get(rank), p: track().pages[pg] };
   const missing = list.filter((x) => !x.file);
@@ -83,9 +99,12 @@ function planUI(single = false) {
       jumpTo(x, x.p.start == null ? 'seek' : 'clipOut'),
     );
   }
-  if (single && over)
-    return prompt('当前页的点评太长了。', '去修改点评', () => jumpTo(first, 'review'));
-  const tail = single ? null : endingPlan(ending);
+  const overflow = list.find((x) => layoutNote(tracks[x.r - 1].pages[x.j]).lines.length > 11);
+  if (overflow) {
+    const label = 'B' + overflow.r + ' 第 ' + (overflow.j + 1) + ' 页';
+    return prompt(label + '的点评超过 11 行', '去修改点评', () => jumpTo(overflow, 'review'));
+  }
+  const tail = mode === 'allClips' ? endingPlan(ending) : null;
   if (tail && ending.audio && !endingFile) {
     return prompt(
       '请重新选择片尾音乐',
@@ -101,6 +120,13 @@ function planUI(single = false) {
   }
   const total = movieFrames(list) + (tail?.n || 0),
     count = new Set(list.map((x) => x.r)).size;
+  const firstRank = list[0].r,
+    lastRank = list.at(-1).r;
+  const fileLabel = single
+    ? 'B' + rank + '-第' + (pg + 1) + '页'
+    : range
+      ? 'B' + firstRank + (firstRank === lastRank ? '' : '-B' + lastRank) + (cut ? '-衔接' : '')
+      : 'B50-逐曲分析';
   const title = single
     ? clockText(total / 60)
     : count + ' 首歌 · ' + list.length + ' 个片段 · ' + clockText(total / 60);
@@ -117,12 +143,14 @@ function planUI(single = false) {
   prompt(
     title,
     '导出 MP4',
-    () => makeMP4(list, total, tail),
+    () => makeMP4(list, total, tail, fileLabel + '.mp4'),
     '1080p · 60 帧 · 保留原声' +
-      (!single && look.intro ? ' · 片头' : '') +
-      (!single && look.chapters ? ' · 章节转场' : '') +
+      (list[0].lead?.intro ? ' · 片头' : '') +
+      (list.some((x) => x.lead?.chapter) ? ' · 章节转场' : '') +
       (tail ? ' · 片尾' : '') +
-      (!single && list.length < tracks.reduce((n, t) => n + t.pages.length, 0)
+      (!single &&
+      !cut &&
+      list.length < tracks.slice(to - 1, from).reduce((n, t) => n + t.pages.length, 0)
         ? ' · 仅导出已选段'
         : ''),
   );
@@ -132,8 +160,27 @@ $('export').onclick = () => {
   video.pause();
   $('otherExports').open = false;
   $('rangeTabs').hidden = !pagePlan(false).length;
-  planUI(false);
+  for (const sel of [$('rankFrom'), $('rankTo')]) {
+    sel.replaceChildren();
+    for (let r = 50; r > 0; r--) {
+      const name = tracks[r - 1].meta.name;
+      sel.add(new Option('B' + r + (name ? ' · ' + name : ''), r));
+    }
+    sel.value = String(rank);
+  }
+  $('cutOnly').checked = false;
+  planUI();
   $('exports').showModal();
 };
-$('thisClip').onclick = () => planUI(true);
-$('allClips').onclick = () => planUI(false);
+for (const tab of $('rangeTabs').children) tab.onclick = () => planUI(tab.id);
+$('rankFrom').onchange = $('rankTo').onchange = (e) => {
+  const from = $('rankFrom'),
+    to = $('rankTo');
+  if (Number(from.value) < Number(to.value)) {
+    if (e.target === from) to.value = from.value;
+    else from.value = to.value;
+  }
+  $('cutOnly').checked = false;
+  planUI('someClips');
+};
+$('cutOnly').onchange = () => planUI('someClips');

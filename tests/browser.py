@@ -98,6 +98,35 @@ def check_ending(page, video_file):
     page.evaluate('setEnding()')
 
 
+def check_range(page):
+    # A missing source outside the range must not block a proof export.
+    page.click('#export')
+    assert '缺原视频' in page.inner_text('#scope')
+    page.click('#someClips')
+    assert '2 个片段' in page.inner_text('#scope')
+    assert not page.is_visible('#cutOnly')
+    page.evaluate("movies.set(49,movies.get(50))")
+    page.select_option('#rankTo', '49')
+    page.check('#cutOnly')
+    assert '0.5 秒' in page.inner_text('#scope')
+    with page.expect_download(timeout=20000) as proof:
+        page.click('#makeMovie')
+    assert proof.value.suggested_filename=='B50-B49-衔接.mp4'
+    page.evaluate("tracks[48].pages[0].text='过长'.repeat(180)")
+    page.click('#export')
+    assert 'B49 第 1 页' in page.inner_text('#scope')
+    page.click('#someClips')
+    assert page.inner_text('#makeMovie')=='导出 MP4'
+    page.select_option('#rankFrom','49')
+    assert page.input_value('#rankTo')=='49'
+    assert '11 行' in page.inner_text('#scope')
+    page.click('#makeMovie')
+    assert page.evaluate("rank===49 && document.activeElement===$('review')")
+    page.fill('#review','unmatched')
+    page.evaluate("movies.delete(49);go(50,1);visited.length=0")
+    page.wait_for_function('video.readyState>=2')
+
+
 def check(page, url, tmp):
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -316,6 +345,8 @@ def check(page, url, tmp):
       sync=()=>{visited.push([rank,pg]);originalSync()}
       go(50,1)
     }""")
+    check_range(page)
+    page.focus('#seek')
     page.evaluate("""() => {
       $('previewAll').click()
       $('play').click()

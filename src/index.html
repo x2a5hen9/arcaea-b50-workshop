@@ -419,8 +419,19 @@
         <span class="sp"></span><button class="slim plain" aria-label="关闭">✕</button>
       </form>
       <div id="rangeTabs" class="row">
-        <button id="allClips" aria-pressed="true">全部已选片段</button
-        ><button id="thisClip" aria-pressed="false">仅当前页</button>
+        <button id="allClips" aria-pressed="true">整片</button>
+        <button id="someClips" aria-pressed="false">选曲</button>
+        <button id="thisClip" aria-pressed="false">当前页</button>
+      </div>
+      <div id="songRangeBox" hidden>
+        <div class="row">
+          <select id="rankFrom" aria-label="起始曲目"></select>
+          <span>到</span>
+          <select id="rankTo" aria-label="结束曲目"></select>
+        </div>
+        <label id="cutOption" hidden
+          ><input type="checkbox" id="cutOnly" />只看衔接 · 前后各 3 秒</label
+        >
       </div>
       <p id="scope"></p>
       <details id="untrimmed" hidden>
@@ -464,16 +475,13 @@
         <p>
           本机浏览器保留一份草稿。换设备前请保存工程，重开后重新选视频。旧版逐曲工程需先导入对应分表。
         </p>
-        <p>「外观」可开启片头、章节转场和片尾，仅用于连播和整片 MP4。每十首一章，跳过空章。</p>
+        <p>「外观」可开启片头、章节转场和片尾。每十首一章，跳过空章。</p>
         <p>片尾自动分页。可选本地音乐，重开工程需重选。</p>
         <p>外观文件可复用配色、图片、署名、PTT 和片头设置。</p>
       </details>
       <details>
         <summary>导出视频</summary>
-        <p>
-          用桌面版 Chrome 或 Edge 选择「导出 MP4」。默认按 B50 到 B1
-          合成已选片段。可先试「当前页」。
-        </p>
+        <p>整片按 B50 到 B1 合成已选片段。「选曲」可导出一首或连续多首，选两首可单独看衔接。</p>
       </details>
       <details id="mp4">
         <summary>浏览器无法导出时，怎么用备用合成器？</summary>

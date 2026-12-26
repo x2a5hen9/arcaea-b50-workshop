@@ -79,3 +79,39 @@ function withLeads(list, settings) {
 function movieFrames(list) {
   return list.reduce((n, clip) => n + clip.n + (clip.lead?.n || 0), 0);
 }
+
+// Keep the same chapter boundary and source timestamps as the full movie.
+// A short cut can span several pages of the same song.
+function songRange(clips, from, to, settings) {
+  return clips
+    .filter((x) => x.r <= from && x.r >= to)
+    .map((x, i, selected) => ({
+      ...x,
+      lead: leadFor(x.r, selected[i - 1]?.r ?? x.r, settings),
+    }));
+}
+function canCut(list) {
+  return new Set(list.map((x) => x.r)).size === 2 && list.every(validClip);
+}
+function cutBoundary(list) {
+  if (!canCut(list)) return list;
+  const mid = list.findIndex((x) => x.r !== list[0].r);
+  const result = [];
+  for (const side of [-1, 1]) {
+    let left = 3 * FPS;
+    for (let i = side < 0 ? mid - 1 : mid; left >= 6 && list[i]; i += side) {
+      const x = list[i],
+        n = Math.min(x.n, left);
+      const p = { ...x.p };
+      if (n < x.n) {
+        if (side < 0) p.start = p.end - n / FPS;
+        else p.end = p.start + n / FPS;
+      }
+      const part = { ...x, p, n };
+      if (side < 0) result.unshift(part);
+      else result.push(part);
+      left -= n;
+    }
+  }
+  return result;
+}

@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const rules = ['boards','patterns','recognition','metadata','matching','search','timeline'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf } = vm.runInNewContext(
-  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf})'
+const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut } = vm.runInNewContext(
+  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -93,3 +93,25 @@ assert.ok(!prompt.includes('.mp4')&&!prompt.includes('ω4')&&!prompt.includes('#
 assert.equal(makeVideoPrompt([]),'')
 assert.equal(new URL(videoSearch({name:'#1f1e33',difficulty:'FTR'},'A & B')).searchParams.get('keyword'),'Arcaea #1f1e33 FTR 谱面确认 A & B')
 console.log('OK: scoped search, URL encoding and privacy')
+
+const input = [[32,0,6],[31,1,8],[31,8,9],[30,5,6.5],[30,6.5,12],[29,2,3]]
+  .map(([r,start,end])=>({r, p:{start,end}, n:clipFrames(start,end)}))
+const savedInput = JSON.stringify(input)
+const settings = {intro:true, chapters:true}
+const selected = songRange(input,31,30,settings)
+assert.deepEqual(Array.from(selected, x=>x.lead.n), [0,0,144,0])
+assert.equal(canCut(selected),true)
+const boundary = cutBoundary(selected)
+assert.deepEqual(Array.from(boundary,x=>[x.r,x.p.start,x.p.end]),[[31,6,8],[31,8,9],[30,5,6.5],[30,6.5,8]])
+assert.equal(movieFrames(boundary),504)
+assert.equal(pageRuns(boundary).length,2)
+assert.equal(JSON.stringify(input),savedInput)
+assert.equal(canCut(songRange(input,31,31,settings)),false)
+assert.equal(canCut(songRange(input,32,30,settings)),false)
+assert.equal(canCut([...selected,{r:30,p:{start:7},n:NaN}]),false)
+assert.equal(songRange(input,15,12,settings).length,0)
+assert.equal(movieFrames(cutBoundary(songRange(input,30,29,settings))),240)
+const nearlyFull = [...selected]
+nearlyFull[1] = {...selected[1],p:{start:8,end:10.99},n:179}
+assert.deepEqual(Array.from(cutBoundary(nearlyFull),x=>x.n),[179,90,90])
+console.log('OK: song range, chapter cuts, multi-page trimming and short clips')
