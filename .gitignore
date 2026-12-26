@@ -1,0 +1,25 @@
+# Only source, tools and documentation belong in this repository.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/VERSION
+!/build.py
+!/src/
+!/tests/
+!/tools/
+!/vendor/
+!/使用说明.txt
+!/启动视频合成器.cmd
+!/视频合成器.py
+__pycache__/
+*.py[cod]
+*.zip
+*.tgz
+*.mp4
+*.webm
+*.png
+*.jpeg
+*.jpg
+*.json
+.env*

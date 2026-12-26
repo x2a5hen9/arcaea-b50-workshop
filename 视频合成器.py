@@ -1,0 +1,223 @@
+"""B50 模板工坊 0.2 · Python 3.9+ and FFmpeg. All media stays local."""
+import csv, io, re, shutil, subprocess, tempfile, threading, queue, zipfile
+from pathlib import Path
+from datetime import datetime
+
+HOME = Path(__file__).resolve().parent
+FPS = 60
+HIDDEN = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+
+def find_ffmpeg():
+    for path in (HOME/'ffmpeg.exe', HOME.parent/'.b50tools'/'ffmpeg.exe'):
+        if path.is_file():
+            return str(path)
+    return shutil.which('ffmpeg') or ''
+
+def require(flag, message):
+    if not flag:
+        raise ValueError(message)
+
+def plan(pack, folder, preview):
+    files = {}
+    for path in folder.iterdir():
+        m = re.match(r'^b(\d+)',path.name,re.I)
+        if m and path.is_file() and path.suffix.lower() in {'.mp4','.mkv','.mov','.webm','.m4v','.avi'}:
+            files.setdefault(int(m[1]),[]).append(path)
+    require('剪辑清单.csv' in pack.namelist(),'请选择工坊生成的叠图 ZIP。')
+    require(pack.getinfo('剪辑清单.csv').file_size < 500000,'清单过大。')
+    rows = list(csv.DictReader(io.StringIO(pack.read('剪辑清单.csv').decode('utf-8-sig'))))
+    require(0<len(rows)<=1000,'清单页数有误。')
+    pages,missing,skipped = [],[],0
+    cursor = 0
+    for row in rows:
+        rank = row['排名']
+        require(re.fullmatch(r'B([1-9]|[1-4][0-9]|50)',rank),'排名有误。')
+        start,end = row['原片起点秒'],row['原片终点秒']
+        if not start and not end:
+            skipped+=1
+            continue
+        a,b = float(start),float(end)
+        require(0<=a<b<=86400 and 0.1<=round(b-a,6)<=1800,rank+' 每页时长需在 0.1 秒到 30 分钟之间。')
+        name = row['叠图']
+        require(re.fullmatch(r'\d\d-B\d\d-P\d\d\.png',name) and name in pack.namelist(),rank+' 缺少叠图。')
+        require(pack.getinfo(name).file_size<=16000000,rank+' 叠图过大。')
+        matches = files.get(int(rank[1:]),[])
+        if len(matches)!=1:
+            missing.append(rank+(' 重号' if matches else ' 缺视频'))
+            continue
+        h=int(row['高'])
+        require(h in (630,840) and int(row['宽'])==1120,'叠图规格不支持。')
+        n = round(b*FPS)-round(a*FPS)
+        pages.append(dict(rank=rank,source=matches[0],a=a,b=b,name=name,h=h,n=n,cursor=cursor))
+        cursor+=n
+        if preview and len(pages)==2:
+            break
+    require(not missing,'请检查文件名是否以 B 编号开头。'+'、'.join(dict.fromkeys(missing)))
+    require(pages,'没有填写起止时间的页面。请先在工坊标出至少一段，重新打包。')
+    return pages,skipped
+
+def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=lambda:False):
+    ff = ff or find_ffmpeg()
+    require(ff,'找不到 FFmpeg，请将 ffmpeg.exe 放在本工具旁边。')
+    archive,folder,dest = map(Path,(archive,folder,dest))
+    require(folder.is_dir() and dest.is_dir() and archive.is_file(),'请先选择叠图包、视频目录和保存目录。')
+    def check():
+        if cancelled():
+            raise InterruptedError('已取消')
+    with zipfile.ZipFile(archive) as pack, tempfile.TemporaryDirectory(dir=dest,prefix='b50_') as tmp:
+        d=Path(tmp)
+        pages,skipped=plan(pack,folder,preview)
+        total=sum(p['n'] for p in pages)
+        log('检查素材，共 %d 页，预计 %.1f 秒'%(len(pages),total/FPS))
+        probes={}
+        for p in pages:
+            check()
+            f=p['source']
+            if f not in probes:
+                raw=subprocess.run([ff,'-nostdin','-hide_banner','-i',str(f.resolve())],
+                    stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=30,creationflags=HIDDEN).stderr.decode('utf8','replace')
+                m=re.search(r'Duration: (\d+):(\d+):([0-9.]+)',raw)
+                require(m and 'Video:' in raw,'读不到视频 '+f.name)
+                dur=3600*int(m[1])+60*int(m[2])+float(m[3])
+                probes[f]=(dur,'Audio:' in raw)
+            require(p['b']<=probes[f][0]+.03,p['rank']+' 的终点超过视频长度。')
+        def run(args):
+            check()
+            with (d/'encode.log').open('wb') as out:
+                proc=subprocess.Popen([ff,'-nostdin','-hide_banner','-v','error','-xerror','-y',*args],
+                    stdout=subprocess.DEVNULL,stderr=out,cwd=d,creationflags=HIDDEN)
+                while proc.poll() is None:
+                    if cancelled():
+                        proc.terminate()
+                        proc.wait()
+                        check()
+                    try:proc.wait(timeout=.25)
+                    except subprocess.TimeoutExpired:pass
+            require(proc.returncode==0,'编码失败 '+(d/'encode.log').read_text('utf8','replace')[-350:])
+        def adjacent(a,b):
+            return a['source']==b['source'] and abs(a['b']-b['a'])<.001
+        entries=['ffconcat version 1.0']
+        chapters=[';FFMETADATA1']
+        with (d/'audio.pcm').open('wb') as pcm:
+            for i,p in enumerate(pages):
+                log('%d / %d　%s　%s'%(i+1,len(pages),p['rank'],p['source'].name))
+                n=p['n']
+                first=i==0 or pages[i-1]['rank']!=p['rank']
+                if first:
+                    end=next((q['cursor'] for q in pages[i+1:] if q['rank']!=p['rank']),total)
+                    chapters+=['[CHAPTER]','TIMEBASE=1/60','START='+str(p['cursor']),'END='+str(end),'title='+p['rank']]
+                image=pack.read(p['name'])
+                require(image[:8]==b'\x89PNG\r\n\x1a\n' and image[16:24]==b'\0\0\x07\x80\0\0\x04\x38','需要 1920 × 1080 的 PNG。')
+                (d/'art.png').write_bytes(image)
+                h=p['h']
+                source=['-ss',str(p['a']),'-t',str(n/FPS+.12),'-i',str(p['source'].resolve()),'-i','art.png']
+                # Fit, then pad to the transparent rectangle. Never stretch a wide source.
+                graph=(f'[0:v]fps=60,scale=1120:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,'
+                       f'pad=1920:1080:620-iw/2:560-ih/2:black,setsar=1,tpad=stop_mode=clone:stop=20,'
+                       f'trim=end_frame={n},setpts=N/(60*TB)[base];'
+                       '[base][1:v]overlay=0:0:eof_action=repeat,format=yuv420p[v]')
+                audio='[0:a:0]' if probes[p['source']][1] else 'anullsrc=r=48000:cl=stereo,'
+                samples=n*800
+                fade=min(3360,samples//3)
+                graph+=f';{audio}aresample=48000,apad,atrim=end_sample={samples},asetpts=N/SR/TB'
+                if i==0 or not adjacent(pages[i-1],p):
+                    graph+=f',afade=t=in:ns={fade}'
+                if i==len(pages)-1 or not adjacent(p,pages[i+1]):
+                    graph+=f',afade=t=out:ss={samples-fade}:ns={fade}'
+                graph+='[a]'
+                out=f'part{i:04}.mp4'
+                run([*source,'-filter_complex',graph,'-map','[v]','-an','-c:v','libx264','-preset','veryfast',
+                     '-crf','17','-video_track_timescale','60000',out,'-map','[a]','-ac','2','-ar','48000','-f','s16le','part.pcm'])
+                require((d/'part.pcm').stat().st_size==samples*4,'音频时长异常 '+p['rank'])
+                with (d/'part.pcm').open('rb') as part:shutil.copyfileobj(part,pcm)
+                us=round((p['cursor']+n)*1e6/FPS)-round(p['cursor']*1e6/FPS)
+                entries.extend([f"file '{out}'",f'duration {us/1e6:.6f}'])
+        (d/'list.txt').write_text('\n'.join(entries)+'\n','ascii')
+        (d/'meta.txt').write_text('\n'.join(chapters)+'\n','utf8')
+        log('写入章节和音轨…')
+        run(['-f','concat','-i','list.txt','-f','s16le','-ar','48000','-ac','2','-i','audio.pcm',
+             '-f','ffmetadata','-i','meta.txt','-map','0:v','-map','1:a','-map_chapters','2','-c:v','copy',
+             '-video_track_timescale','60000','-c:a','aac','-b:a','256k','-movflags','+faststart','out.mp4'])
+        target=dest/('B50-'+('试片' if preview else '逐曲')+datetime.now().strftime('-%Y%m%d-%H%M%S-%f.mp4'))
+        (d/'out.mp4').rename(target)
+        log('已生成 %d 页'%len(pages)+('' if preview else '，跳过 %d 个未选段页面'%skipped))
+        return target
+
+
+def gui():
+    import tkinter as tk
+    from tkinter import ttk, filedialog, messagebox
+    root=tk.Tk()
+    root.title('B50 模板工坊  ·  MP4 合成')
+    root.minsize(650,390)
+    root.columnconfigure(1,weight=1)
+    q=queue.Queue()
+    stop=threading.Event()
+    running=False
+    labels=['叠图 ZIP','谱面视频目录','输出目录','FFmpeg']
+    values=[tk.StringVar(value=x) for x in ('','',str(HOME),find_ffmpeg())]
+    status=tk.StringVar(value='请选择叠图 ZIP 和谱面所在目录。')
+    def browse(i):
+        if i in (1,2):
+            path=filedialog.askdirectory()
+        else:
+            path=filedialog.askopenfilename(filetypes=[('叠图包','*.zip')] if i==0 else [('FFmpeg','ffmpeg.exe'),('其他','*')])
+        if path:values[i].set(path)
+    ttk.Label(root,text='逐曲合成   /   1080p  ·  60 fps',font=('Microsoft YaHei',16)).grid(row=0,columnspan=3,padx=22,pady=18,sticky='w')
+    controls=[]
+    for i,title in enumerate(labels):
+        ttk.Label(root,text=title).grid(row=i+1,column=0,padx=20,pady=5,sticky='w')
+        entry=ttk.Entry(root,textvariable=values[i],width=55)
+        entry.grid(row=i+1,column=1,sticky='ew')
+        btn=ttk.Button(root,text='选择…',command=lambda i=i:browse(i))
+        btn.grid(row=i+1,column=2,padx=18)
+        controls+=[entry,btn]
+    ttk.Label(root,text='文件名用 B 编号开头，例如 B50-曲名.mp4。只合成填了起止时间的页面。\n每次另存新文件。合成只用谱面原声，按 B50 到 B1 排列。').grid(row=5,columnspan=3,padx=20,pady=12,sticky='w')
+    ttk.Label(root,textvariable=status,wraplength=615).grid(row=6,columnspan=3,padx=20,pady=8,sticky='w')
+    def start(preview):
+        nonlocal running
+        if running:return
+        args=[v.get().strip().strip('"') for v in values]
+        if not all(args):return messagebox.showinfo('缺少素材','请填好四项路径。')
+        running=True
+        stop.clear()
+        for widget in controls:widget.configure(state='disabled')
+        cancel.configure(state='normal')
+        status.set('正在读取清单…')
+        def log(s):q.put(('status',s))
+        def job():
+            try:
+                result=compose(*args[:3],preview=preview,ff=args[3],log=log,cancelled=stop.is_set)
+                q.put(('done',str(result)))
+            except InterruptedError:q.put(('cancel','已取消，临时文件已清理。'))
+            except Exception as exc:q.put(('error',str(exc)))
+        threading.Thread(target=job,daemon=False).start()
+    def poll():
+        nonlocal running
+        while not q.empty():
+            kind,s=q.get()
+            if kind=='status':status.set(s);continue
+            running=False
+            for w in controls:w.configure(state='normal')
+            cancel.configure(state='disabled')
+            if kind=='error':messagebox.showerror('合成失败',s)
+            status.set('已保存到 '+s if kind=='done' else s)
+        root.after(150,poll)
+    actions=ttk.Frame(root)
+    actions.grid(row=7,columnspan=3,pady=14,padx=18,sticky='e')
+    for i,title in enumerate(('试合成前两页','合成所有已选段')):
+        btn=ttk.Button(actions,text=title,command=lambda i=i:start(i==0))
+        btn.pack(side='left',padx=7)
+        controls.append(btn)
+    cancel=ttk.Button(actions,text='取消',state='disabled',command=stop.set)
+    cancel.pack(side='left')
+    def close():
+        if running:
+            stop.set()
+            status.set('正在停止，清理后可关闭。')
+        else:root.destroy()
+    root.protocol('WM_DELETE_WINDOW',close)
+    poll()
+    root.mainloop()
+if __name__=='__main__':
+    gui()

@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+/vendor/* -text
+/vendor/mediabunny.min.js -diff linguist-vendored
+/使用说明.txt -text

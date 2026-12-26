@@ -1,0 +1,16 @@
+@echo off
+setlocal
+chcp 65001 >nul
+pushd "%~dp0" || exit /b 1
+where py.exe >nul 2>&1
+if errorlevel 1 (
+  python -X utf8 -B "视频合成器.py"
+) else (
+  py -3 -X utf8 -B "视频合成器.py"
+)
+if errorlevel 1 (
+  echo Please check your Python 3.9+ installation with Tk.
+  pause
+)
+popd
+endlocal
