@@ -10,10 +10,12 @@ function previewButton() {
   const clips = !playingAll && !video.hidden ? previewClips() : [];
   btn.hidden =
     !playingAll &&
-    (clips[0]?.r !== rank || (clips.at(-1)?.r === rank && !look.intro && !look.chapters));
+    (clips[0]?.r !== rank ||
+      (clips.at(-1)?.r === rank && !look.intro && !look.chapters && !ending.enabled));
   btn.textContent = playingAll ? '■ 停止连播' : '▶ 从本曲连播';
 }
 function cancelPreview() {
+  stopEnding();
   stopTitle();
   stopAt = null;
   waitingForSong = false;
@@ -118,6 +120,12 @@ function advancePreview() {
     return false;
   }
   const next = playingAll ? (clip?.j ?? -1) : nextPreviewPage();
+  if (next < 0 && playingAll && ending.enabled) {
+    stopAt = null;
+    video.pause();
+    previewEnding(false);
+    return false;
+  }
   if (next < 0 || track().pages[next].end > video.duration + 0.01) {
     if (next >= 0) msg('选段超过视频时长');
     cancelPreview();
@@ -183,7 +191,7 @@ function updatePlayer() {
   updateTimeline(duration, time);
 }
 $('play').onclick = async () => {
-  if (toggleTitlePause()) return;
+  if (toggleEndingPause() || toggleTitlePause()) return;
   if (video.paused) {
     try {
       await video.play();
@@ -194,6 +202,7 @@ $('play').onclick = async () => {
 };
 $('mute').onclick = () => {
   video.muted = !video.muted;
+  if (endingPreview?.audio) endingPreview.audio.muted = video.muted;
   $('mute').textContent = video.muted ? '取消静音' : '静音';
 };
 $('seek').oninput = () => {
@@ -214,7 +223,7 @@ video.onloadedmetadata = () => {
   if (Number.isFinite(t) && t < video.duration) video.currentTime = t;
 };
 video.onpause = () => {
-  if (!video.paused) return;
+  if (!video.paused || endingPreview) return;
   // Keep the preview boundary when paused. Seeking or changing songs cancels it.
   if (!titlePreview || titlePreview.demo || titlePreview.playing) $('play').textContent = '▶ 播放';
   updatePlayer();

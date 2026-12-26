@@ -58,6 +58,46 @@ def check_trim(page):
     assert page.evaluate("touching(...track().pages)")
 
 
+def check_ending(page, video_file):
+    assert not page.is_checked('#endingOn') and not page.is_visible('#endingText')
+    page.check('#endingOn')
+    assert page.evaluate('endingPlan(ending).n===4*FPS')
+    page.fill('#endingText', '单独保存的鸣谢')
+    page.click('[data-section=message]')
+    page.fill('#endingText', '\n'.join('第%d行' % i for i in range(7)))
+    assert page.evaluate("""() => {
+      const {pages,n}=endingPlan(ending)
+      return pages.length===3 && pages[0].key==='thanks' && pages[1].rows.length===4 &&
+        pages[2].rows.length===3 && pages[2].offset+pages[2].n===n &&
+        !JSON.stringify(packLook()).includes('单独保存的鸣谢') &&
+        readEnding(projectData().ending).thanks==='单独保存的鸣谢' &&
+        !readEnding().enabled && endingLines('a'.repeat(540)).join('').length===540
+    }""")
+    page.fill('#endingText','')
+    page.click('#tryEnding')
+    page.click('#titles')
+    assert page.evaluate('!!endingPreview.paused')
+    page.click('#tryEnding')
+    assert page.evaluate("!endingPreview && $('titles').hidden")
+    page.click('#previewAll')
+    page.wait_for_function('!!endingPreview && !endingPreview.demo')
+    page.click('#previewAll')
+    assert page.evaluate("!endingPreview && !playingAll && $('titles').hidden")
+    page.set_input_files('#endingAudio', video_file)
+    page.evaluate('setEnding(readEnding(projectData().ending))')
+    page.click('#export')
+    assert '重新选择片尾音乐' in page.inner_text('#scope')
+    page.click('#thisClip')
+    assert page.inner_text('#scope')=='0.3 秒'
+    page.keyboard.press('Escape')
+    page.click('#removeEndingAudio')
+    page.click('#export')
+    assert '4.3 秒' in page.inner_text('#scope')
+    page.keyboard.press('Escape')
+    page.uncheck('#endingOn')
+    page.evaluate('setEnding()')
+
+
 def check(page, url, tmp):
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -154,22 +194,21 @@ def check(page, url, tmp):
       const canvas = document.createElement('canvas')
       canvas.width=320; canvas.height=240
       const g=canvas.getContext('2d')
-      const stream=canvas.captureStream(30)
-      const recorder=new MediaRecorder(stream,{mimeType:'video/webm;codecs=vp8'})
-      const chunks=[]
-      recorder.ondataavailable=e=>chunks.push(e.data)
-      const finished=new Promise(resolve=>recorder.onstop=resolve)
-      recorder.start()
-      for(let i=0;i<18;i++){
+      // Deterministic timestamps even when headless Chrome throttles captureStream.
+      const M=Mediabunny, target=new M.BufferTarget()
+      const output=new M.Output({format:new M.Mp4OutputFormat(),target})
+      const source=new M.CanvasSource(canvas,{codec:'avc',bitrate:500000})
+      output.addVideoTrack(source,{frameRate:30})
+      await output.start()
+      for(let i=0;i<24;i++){
         g.fillStyle=i%2 ? '#211540' : '#282340'
         g.fillRect(0,0,320,240)
-        await new Promise(resolve=>setTimeout(resolve,40))
+        await source.add(i/30,1/30)
       }
-      recorder.stop()
-      await finished
-      stream.getTracks().forEach(t=>t.stop())
+      source.close()
+      await output.finalize()
       const files = new DataTransfer()
-      files.items.add(new File(chunks,'B50-demo.webm',{type:'video/webm'}))
+      files.items.add(new File([target.buffer],'B50-demo.mp4',{type:'video/mp4'}))
       document.querySelector('#media').files=files.files
       document.querySelector('#media').dispatchEvent(new Event('change'))
       Object.defineProperty(window,'showSaveFilePicker',{value:undefined, configurable:true})
@@ -187,7 +226,11 @@ def check(page, url, tmp):
     movie.value.save_as(video_file)
     assert video_file.read_bytes()[4:8] == b'ftyp'
     if url.name == 'index.html':
-        # Check the full MP4 path, including a source shorter than the lead-in.
+        # Include a short source for both the lead-in and ending music.
+        page.click('#lookTab')
+        page.check('#endingOn')
+        page.set_input_files('#endingAudio', video_file)
+        page.click('#editTab')
         page.click('#export')
         with page.expect_download(timeout=60000) as titled:
             page.click('#makeMovie')
@@ -201,10 +244,14 @@ def check(page, url, tmp):
           const input=new M.Input({formats:M.ALL_FORMATS,source:new M.BlobSource($('verifyMovie').files[0])})
           try {
             const v=await input.getPrimaryVideoTrack(), a=await input.getPrimaryAudioTrack()
-            return (await v.computePacketStats()).packetCount===402 &&
-              Math.abs(await a.computeDuration()-6.7)<.05
+            return (await v.computePacketStats()).packetCount===642 &&
+              Math.abs(await a.computeDuration()-10.7)<.05
           } finally {input.dispose()}
         }""")
+        page.click('#lookTab')
+        page.click('#removeEndingAudio')
+        page.uncheck('#endingOn')
+        page.click('#editTab')
     page.click('#previewAll')
     page.wait_for_function('!!titlePreview && !titlePreview.demo')
     page.click('#play')
@@ -214,6 +261,7 @@ def check(page, url, tmp):
     page.click('#lookTab')
     page.uncheck('#introOn')
     page.uncheck('#chaptersOn')
+    check_ending(page, video_file)
     page.click('#editTab')
     # One continuous page, then a jump. The two turns must not add any frames.
     page.evaluate("""() => {

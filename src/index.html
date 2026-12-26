@@ -64,7 +64,7 @@
             width="1920"
             height="1080"
             hidden
-            aria-label="片头与章节预览"
+            aria-label="片头、章节与片尾预览"
           ></canvas>
         </div>
         <video id="clip" hidden playsinline></video>
@@ -226,6 +226,29 @@
             </button>
             <button class="slim plain" id="resetArt" hidden>还原</button>
             <input type="file" id="artFile" accept="image/jpeg,image/png,image/webp" hidden />
+          </div>
+          <div class="row" id="endingSettings">
+            <label><input type="checkbox" id="endingOn" />片尾</label>
+            <small id="endingLength"></small>
+            <button id="tryEnding" class="plain slim" hidden>▶ 预览片尾</button>
+          </div>
+          <div id="endingPanel" hidden>
+            <div class="editorSwitch" id="endingTabs" role="group" aria-label="片尾内容">
+              <button data-section="sources">素材来源</button>
+              <button data-section="thanks">鸣谢</button>
+              <button data-section="message">寄语</button>
+            </div>
+            <textarea id="endingText" maxlength="540" rows="4" aria-label="片尾文字"></textarea>
+            <div class="row">
+              <button id="pickEndingAudio" class="plain slim">＋ 片尾音乐</button>
+              <button class="plain slim" id="removeEndingAudio" hidden>移除</button>
+              <input
+                id="endingAudio"
+                type="file"
+                accept="audio/*,video/mp4,.mp3,.wav,.m4a,.mp4"
+                hidden
+              />
+            </div>
           </div>
           <hr />
           <div class="row">
@@ -441,10 +464,8 @@
         <p>
           本机浏览器保留一份草稿。换设备前请保存工程，重开后重新选视频。旧版逐曲工程需先导入对应分表。
         </p>
-        <p>
-          「外观」可开关片头和章节转场。每十首一章，跳过空章。仅连播和整片 MP4
-          使用，音频取自选段之前。
-        </p>
+        <p>「外观」可开启片头、章节转场和片尾，仅用于连播和整片 MP4。每十首一章，跳过空章。</p>
+        <p>片尾自动分页。可选本地音乐，重开工程需重选。</p>
         <p>外观文件可复用配色、图片、署名、PTT 和片头设置。</p>
       </details>
       <details>
@@ -507,6 +528,7 @@
     <script src="jackets.js"></script>
     <script src="appearance.js"></script>
     <script src="titles.js"></script>
+    <script src="ending.js"></script>
     <script src="project.js"></script>
     <script src="draft.js"></script>
     <script src="export/images.js"></script>

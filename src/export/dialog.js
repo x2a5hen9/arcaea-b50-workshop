@@ -85,7 +85,21 @@ function planUI(single = false) {
   }
   if (single && over)
     return prompt('当前页的点评太长了。', '去修改点评', () => jumpTo(first, 'review'));
-  const total = movieFrames(list),
+  const tail = single ? null : endingPlan(ending);
+  if (tail && ending.audio && !endingFile) {
+    return prompt(
+      '请重新选择片尾音乐',
+      '去选择音乐',
+      () => {
+        $('exports').close();
+        switchEditor(true);
+        $('pickEndingAudio').scrollIntoView({ block: 'center' });
+        $('pickEndingAudio').click();
+      },
+      ending.audio,
+    );
+  }
+  const total = movieFrames(list) + (tail?.n || 0),
     count = new Set(list.map((x) => x.r)).size;
   const title = single
     ? clockText(total / 60)
@@ -103,10 +117,11 @@ function planUI(single = false) {
   prompt(
     title,
     '导出 MP4',
-    () => makeMP4(list, total),
+    () => makeMP4(list, total, tail),
     '1080p · 60 帧 · 保留原声' +
       (!single && look.intro ? ' · 片头' : '') +
       (!single && look.chapters ? ' · 章节转场' : '') +
+      (tail ? ' · 片尾' : '') +
       (!single && list.length < tracks.reduce((n, t) => n + t.pages.length, 0)
         ? ' · 仅导出已选段'
         : ''),

@@ -26,7 +26,7 @@ function switchEditor(showLook) {
   $('editTab').setAttribute('aria-pressed', String(!showLook));
 }
 $('editTab').onclick = () => {
-  if (titlePreview?.demo) cancelPreview();
+  if (titlePreview?.demo || endingPreview?.demo) cancelPreview();
   switchEditor(false);
 };
 $('lookTab').onclick = () => switchEditor(true);
@@ -136,7 +136,7 @@ $('introText').oninput = () => {
   appearanceChanged();
 };
 function appearanceChanged() {
-  if (titlePreview) {
+  if (titlePreview || endingPreview) {
     cancelPreview();
     video.pause();
   }

@@ -42,6 +42,9 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
       const edge = Math.min(3360, Math.floor((frames * 800) / 3));
       for (let c = 0; c < 2; c++) {
         const pcm = data.getChannelData(c);
+        if (x.musicEnd) {
+          for (let i = 0; i < length; i++) pcm[i] *= endingGain(from + i / SR, x.musicEnd);
+        }
         if (fadeIn) {
           const ramp = extra ? Math.min(28800, Math.floor((frames * 800 - head) / 3)) : edge;
           const offset = k * 800 - head;
@@ -59,13 +62,14 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
     await source?.return();
   }
 }
-async function makeMP4(list, total) {
+async function makeMP4(list, total, tail = null) {
   const M = Mediabunny,
     name = (currentOnly ? 'B' + rank + '-第' + (pg + 1) + '页' : 'B50-逐曲分析') + '.mp4';
   let writer = null,
     outputFile = null,
     active = null,
     input = null,
+    tailInput = null,
     step = '开始导出',
     disk = null;
   const job = $('job'),
@@ -118,6 +122,19 @@ async function makeMP4(list, total) {
     }
     checkStop();
     active = null;
+    let tailAudio = null,
+      tailDuration = 0;
+    if (tail && endingFile) {
+      step = '检查片尾音乐';
+      info.textContent = step + '…';
+      tailInput = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(endingFile) });
+      tailAudio = await tailInput.getPrimaryAudioTrack();
+      if (!tailAudio || !(await tailAudio.canDecode()))
+        throw Error('无法读取片尾音乐，请换一个文件。');
+      tailDuration = Math.min(tail.n / FPS, await tailAudio.computeDuration());
+      if (!(tailDuration > 0)) throw Error('片尾音乐时长无效。');
+      checkStop();
+    }
     step = '创建文件';
     if (disk) writer = await disk.createWritable();
     const target = writer
@@ -142,6 +159,22 @@ async function makeMP4(list, total) {
     await outputFile.start();
     let frames = 0,
       last = 0;
+    async function emitFrame(audio, runFrame, desc, keyFrame) {
+      if (runFrame % 120 === 0) {
+        step = '合成声音';
+        await sound.add((await audio.next()).value);
+        step = active ? '合成视频' : '合成片尾';
+      }
+      await pictures.add(frames / FPS, 1 / FPS, { keyFrame });
+      frames++;
+
+      if (performance.now() - last > 120) {
+        progress.value = frames;
+        info.textContent = desc + '　·　' + Math.floor((frames / total) * 100) + '%';
+        await new Promise((r) => setTimeout(r, 0));
+        last = performance.now();
+      }
+    }
     const runs = pageRuns(list);
     let pageIndex = 0;
     for (const x of runs) {
@@ -168,22 +201,6 @@ async function makeMP4(list, total) {
       const blend = lead ? Math.min(15, Math.floor(x.steps[0].clip.n / 3)) : 0;
       let outgoing = null,
         runFrame = 0;
-      async function emitFrame(keyFrame) {
-        if (runFrame % 120 === 0) {
-          step = '合成声音';
-          await sound.add((await audio.next()).value);
-          step = '合成视频';
-        }
-        await pictures.add(frames / FPS, 1 / FPS, { keyFrame });
-        frames++;
-        runFrame++;
-        if (performance.now() - last > 120) {
-          progress.value = frames;
-          info.textContent = desc + '　·　' + Math.floor((frames / total) * 100) + '%';
-          await new Promise((r) => setTimeout(r, 0));
-          last = performance.now();
-        }
-      }
       try {
         if (lead) {
           const scene = titleScene(x.lead, frames ? copySheet(screen) : null);
@@ -191,7 +208,7 @@ async function makeMP4(list, total) {
             checkStop();
             desc = i < x.lead.intro ? '片头' : '章节 ' + chapterNames[chapterOf(x.r)];
             paintTitle(ctx, scene, i);
-            await emitFrame(i === 0 || i === x.lead.intro);
+            await emitFrame(audio, runFrame++, desc, i === 0 || i === x.lead.intro);
           }
           outgoing = copySheet(screen);
         }
@@ -249,7 +266,7 @@ async function makeMP4(list, total) {
               ctx.restore();
             }
           }
-          await emitFrame(f === 0);
+          await emitFrame(audio, runFrame++, desc, f === 0);
           f++;
         }
       } finally {
@@ -260,6 +277,27 @@ async function makeMP4(list, total) {
       input = null;
     }
     active = null;
+    checkStop();
+    if (tail) {
+      step = '合成片尾';
+      const scene = endingScene(tail, copySheet(screen));
+      const audio = soundBlocks(
+        M,
+        tailAudio,
+        { p: { start: 0 }, n: tail.n, musicEnd: tailDuration },
+        false,
+        false,
+      );
+      try {
+        for (let f = 0; f < tail.n; f++) {
+          checkStop();
+          paintEnding(ctx, scene, f);
+          await emitFrame(audio, f, '片尾', f === 0);
+        }
+      } finally {
+        await audio.return();
+      }
+    }
     checkStop();
     step = '保存文件';
     info.textContent = '正在写入文件…';
@@ -302,6 +340,7 @@ async function makeMP4(list, total) {
     $('expNote').hidden = false;
     $('expNote').textContent = '也可在「使用帮助」中查看备用合成方法。';
   } finally {
+    tailInput?.dispose();
     input?.dispose();
     busy = false;
     if (job.open) job.close();

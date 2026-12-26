@@ -20,13 +20,14 @@ async function importBoard(file) {
     h = im.height;
   const format = boardFormat(w, h);
   if (!format) throw Error('请使用完整的 5 × 10 横版分表。暂不支持长图、旧版 B30 或裁剪图。');
-  if ((dirty || atlas) && !confirm('换表将清空逐曲内容，保留全片外观。继续吗？')) return;
+  if ((dirty || atlas) && !confirm('换表将清空逐曲内容和片尾，保留全片外观。继续吗？')) return;
   const a = createAtlas(im, format);
   studio();
   resetDownload();
   movies.clear();
   showMovie();
   atlas = a;
+  setEnding();
   tracks = recognize(atlas).map((meta) => ({ ...clean(), meta }));
   resetMatches();
   switchEditor(false);
@@ -79,6 +80,7 @@ function projectData() {
     format: 'b50-overlay-v1',
     player: $('player').value,
     look: packLook(),
+    ending: { ...ending },
     rank,
     pg,
     tracks,
@@ -90,7 +92,7 @@ $('save').onclick = () => {
   flushDraft();
   download(new Blob([json], { type: 'application/json' }), 'B50-叠图工程.json');
   dirty = false;
-  msg('工程已保存，不含视频。');
+  msg('工程已保存，不含音视频。');
 };
 pick('load', 'project', async (f) => {
   if (f.size > 52000000) throw Error('工程文件过大');
@@ -131,6 +133,7 @@ async function openProject(data, recovering = false) {
   });
   if (!legacy) await restoreJackets(list, fresh);
   const style = legacy ? null : await unpackLook(data.look);
+  const credits = legacy ? null : readEnding(data.ending);
   let a = legacy ? atlas : null;
   if (!legacy && data.cards) {
     if (typeof data.cards !== 'string' || !data.cards.startsWith('data:image/png;base64,'))
@@ -165,7 +168,10 @@ async function openProject(data, recovering = false) {
   clearMovie();
   tracks = fresh;
   atlas = a;
-  if (!legacy) setLook(style, data.player);
+  if (!legacy) {
+    setLook(style, data.player);
+    setEnding(credits);
+  }
   switchEditor(false);
   const r = Number.isInteger(data.rank) && data.rank >= 1 && data.rank <= 50 ? data.rank : 50;
   cancelDraftTimer();

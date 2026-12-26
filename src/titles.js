@@ -380,6 +380,10 @@ $('tryTitle').onclick = () => {
   previewTitle(titleScene(leadFor(r, null, look)), true);
 };
 $('titles').onclick = () => {
+  if (endingPreview) {
+    toggleEndingPause();
+    return;
+  }
   if (pendingTitle) return;
   if (titlePreview?.demo) stopTitle();
   else $('play').click();
