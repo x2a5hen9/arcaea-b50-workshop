@@ -1,4 +1,4 @@
-"""B50 模板工坊 0.2 · Python 3.9+ and FFmpeg. All media stays local."""
+"""B50 模板工坊 · 备用合成器 · Python 3.9+ and FFmpeg. All media stays local."""
 import csv, io, re, shutil, subprocess, tempfile, threading, queue, zipfile
 from pathlib import Path
 from datetime import datetime

@@ -1,0 +1,153 @@
+'use strict';
+async function decode(url) {
+  let img = new Image();
+  img.src = url;
+  await img.decode();
+  return img;
+}
+async function importBoard(file) {
+  if (busy) return;
+  if (file.size > 32000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
+    throw Error('请选择 32 MB 以内的 JPG、PNG 或 WebP 分表原图。');
+  const url = URL.createObjectURL(file);
+  let im;
+  try {
+    im = await decode(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  const w = im.width,
+    h = im.height;
+  const format = boardFormat(w, h);
+  if (!format) throw Error('请使用完整的 5 × 10 横版分表。暂不支持长图、旧版 B30 或裁剪图。');
+  if (
+    (dirty || atlas) &&
+    !confirm('导入新表会清空当前署名、点评和设置。已保存的文件不受影响，继续吗？')
+  )
+    return;
+  const a = createAtlas(im, format);
+  studio();
+  resetDownload();
+  movies.clear();
+  showMovie();
+  atlas = a;
+  tracks = Array.from({ length: 50 }, clean);
+  $('player').value = '';
+  dirty = true;
+  go(50);
+  $('format').textContent = w + ' × ' + h;
+  $('status').textContent = '';
+}
+pick('import', 'board', importBoard);
+window.ondragover = (e) => e.preventDefault();
+window.ondrop = async (e) => {
+  e.preventDefault();
+  if (e.dataTransfer.files.length)
+    try {
+      await importBoard(e.dataTransfer.files[0]);
+    } catch (err) {
+      msg(err.message);
+    }
+};
+function resetDownload() {
+  const a = $('retry');
+  if (!a.hidden) {
+    URL.revokeObjectURL(a.href);
+    a.removeAttribute('href');
+    a.hidden = true;
+  }
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+$('save').onclick = () => {
+  const json = JSON.stringify({
+    format: 'b50-overlay-v1',
+    player: $('player').value,
+    rank,
+    pg,
+    tracks,
+    cards: atlas?.toDataURL() || null,
+  });
+  download(new Blob([json], { type: 'application/json' }), 'B50-叠图工程.json');
+  dirty = false;
+  msg('工程已导出，含成绩卡和文字，不含视频。');
+};
+pick('load', 'project', async (f) => {
+  if (f.size > 25000000) throw Error('工程文件过大');
+  const data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+  const legacy = Array.isArray(data.songs) && data.songs.length === 50 && data.version === 1;
+  if (legacy && !atlas) throw Error('旧版逐曲工程不含成绩图，请先导入对应分表图。');
+  const list = legacy ? data.songs : data.tracks;
+  if ((!legacy && data.format !== 'b50-overlay-v1') || !Array.isArray(list) || list.length !== 50)
+    throw Error('请选择工坊 JSON 或旧版逐曲工程。');
+  const fresh = list.map((a, i) => {
+    if (
+      !Array.isArray(a.pages) ||
+      a.pages.length < 1 ||
+      a.pages.length > 20 ||
+      (legacy && a.rank !== i + 1)
+    )
+      throw Error('第 ' + (i + 1) + ' 首的页数或排名有误');
+    const item = clean();
+    if (Number.isInteger(a.rating) && a.rating >= 0 && a.rating <= 5) item.rating = a.rating;
+    if (['16:9', '4:3'].includes(a.ratio)) item.ratio = a.ratio;
+    if (a.manualRatio === true) item.manualRatio = true;
+    if (Number.isInteger(a.theme) && a.theme >= -1 && a.theme <= 4) item.theme = a.theme;
+    if (typeof a.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.date)) item.date = a.date;
+    item.pages = a.pages.map((p) => {
+      if (typeof p.text !== 'string' || p.text.length > 3000) throw Error('文案字段有误');
+      let q = { text: p.text };
+      for (const k of ['start', 'end']) if (Number.isFinite(p[k]) && p[k] >= 0) q[k] = p[k];
+      return q;
+    });
+    return item;
+  });
+  let a = legacy ? atlas : null;
+  if (!legacy && data.cards) {
+    if (typeof data.cards !== 'string' || !data.cards.startsWith('data:image/png;base64,'))
+      throw Error('工程成绩卡无效');
+    const im = await decode(data.cards);
+    if (im.width !== 1700 || im.height !== 1000) throw Error('成绩卡尺寸不匹配');
+    a = document.createElement('canvas');
+    a.width = 1700;
+    a.height = 1000;
+    a.getContext('2d').drawImage(im, 0, 0);
+  }
+  if (
+    (legacy || dirty) &&
+    !confirm(
+      legacy
+        ? '按 B1 到 B50 的排名导入旧版锐评和星级，会替换现有文案。请确认分表顺序一致。'
+        : '放弃当前未保存的内容并打开工程？',
+    )
+  )
+    return;
+  studio();
+  resetDownload();
+  if (!legacy) movies.clear();
+  clearMovie();
+  tracks = fresh;
+  atlas = a;
+  if (!legacy) $('player').value = String(data.player || '').slice(0, 28);
+  const r = Number.isInteger(data.rank) && data.rank >= 1 && data.rank <= 50 ? data.rank : 50;
+  dirty = legacy;
+  rank = r;
+  pg = Number.isInteger(data.pg) && tracks[r - 1].pages[data.pg] ? data.pg : 0;
+  showMovie();
+  sync();
+  $('format').textContent = '';
+  $('status').textContent = legacy
+    ? '已按排名导入旧版文字与星级。请检查长文案是否需要分页。'
+    : '工程已打开。';
+});
+window.onbeforeunload = (e) => {
+  if (dirty || busy) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+};

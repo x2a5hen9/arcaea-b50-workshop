@@ -1,0 +1,246 @@
+'use strict';
+// Offline MP4. Preserve clip boundaries at 60 fps and 800 stereo samples per frame.
+function checkStop() {
+  if (abort) throw new DOMException('已取消导出', 'AbortError');
+}
+async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
+  const start = x.p.start,
+    frames = x.n;
+  const source = audio ? new M.AudioBufferSink(audio).buffers(start, start + frames / FPS) : null;
+  let item = null;
+  try {
+    for (let k = 0; k < frames; k += 120) {
+      checkStop();
+      const length = Math.min(120, frames - k) * 800,
+        from = start + k / FPS,
+        until = from + length / SR;
+      const ctx = source ? new OfflineAudioContext(2, length, SR) : null;
+      if (ctx) {
+        for (;;) {
+          if (!item) item = await source.next();
+          if (item.done || item.value.timestamp >= until) break;
+          const { buffer, timestamp: t } = item.value,
+            end = t + buffer.duration;
+          if (end > from) {
+            const node = ctx.createBufferSource();
+            node.buffer = buffer;
+            node.connect(ctx.destination);
+            node.start(Math.max(0, t - from), Math.max(0, from - t));
+          }
+          if (end > until) break;
+          item = null;
+        }
+      }
+      const data = ctx
+        ? await ctx.startRendering()
+        : new AudioBuffer({ numberOfChannels: 2, length, sampleRate: SR });
+      const edge = Math.min(3360, Math.floor((frames * 800) / 3));
+      for (let c = 0; c < 2; c++) {
+        const pcm = data.getChannelData(c);
+        if (!k && fadeIn) for (let i = 0; i < edge; i++) pcm[i] *= i / edge;
+        if (fadeOut && k * 800 + length > frames * 800 - edge) {
+          for (let i = 0; i < Math.min(edge, length); i++)
+            pcm[length - 1 - i] *= Math.min(1, (frames * 800 - (k * 800 + length) + i) / edge);
+        }
+      }
+      yield data;
+    }
+  } finally {
+    await source?.return();
+  }
+}
+async function makeMP4(list, total) {
+  const M = Mediabunny,
+    name = (currentOnly ? 'B' + rank + '-第' + (pg + 1) + '页' : 'B50-逐曲分析') + '.mp4';
+  let writer = null,
+    outputFile = null,
+    active = null,
+    input = null,
+    step = '开始导出',
+    disk = null;
+  const job = $('job'),
+    title = job.querySelector('h2'),
+    old = title.textContent;
+  const progress = $('progress'),
+    info = $('jobInfo');
+  busy = true;
+  abort = false;
+  try {
+    if (window.showSaveFilePicker) {
+      try {
+        disk = await window.showSaveFilePicker({
+          suggestedName: name,
+          types: [{ description: 'MP4 视频', accept: { 'video/mp4': ['.mp4'] } }],
+        });
+      } catch (e) {
+        if (e.name !== 'SecurityError' || total > 60 * 180) throw e;
+      }
+    } else if (total > 60 * 180) throw Error('长视频请用桌面版 Chrome 或 Edge 保存。');
+    $('exports').close();
+    title.textContent = '正在导出 MP4';
+    info.textContent = '检查选段…';
+    progress.max = total;
+    progress.value = 0;
+    job.showModal();
+    if (
+      !(await M.canEncodeVideo('avc', { width: 1920, height: 1080, bitrate: 10000000 })) ||
+      !(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 }))
+    )
+      throw Error('本机浏览器缺少 H.264 或 AAC 编码器。');
+    const checked = new Map();
+    for (const x of list) {
+      checkStop();
+      active = x;
+      step = '检查视频';
+      render(x.r, x.j);
+      if (!checked.has(x.file)) {
+        info.textContent = '检查 B' + x.r + ' 的视频…';
+        input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(x.file) });
+        const v = await input.getPrimaryVideoTrack(),
+          a = await input.getPrimaryAudioTrack();
+        if (!v || !(await v.canDecode()) || (a && !(await a.canDecode())))
+          throw Error('请换用能播放的 H.264 / AAC 视频。');
+        checked.set(x.file, await v.computeDuration());
+        input.dispose();
+        input = null;
+      }
+      if (x.p.end > checked.get(x.file) + 0.03) throw Error('终点超过原视频长度，请缩短选段。');
+    }
+    checkStop();
+    active = null;
+    step = '创建文件';
+    if (disk) writer = await disk.createWritable();
+    const target = writer
+      ? new M.StreamTarget(new WritableStream({ write: (chunk) => writer.write(chunk) }), {
+          chunked: true,
+          chunkSize: 2 ** 21,
+        })
+      : new M.BufferTarget();
+    outputFile = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: false }), target });
+    const screen = document.createElement('canvas');
+    screen.width = 1920;
+    screen.height = 1080;
+    const ctx = screen.getContext('2d', { alpha: false });
+    const pictures = new M.CanvasSource(screen, {
+      codec: 'avc',
+      bitrate: 10000000,
+      keyFrameInterval: 2,
+    });
+    const sound = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
+    outputFile.addVideoTrack(pictures, { frameRate: FPS });
+    outputFile.addAudioTrack(sound);
+    await outputFile.start();
+    let frames = 0,
+      last = 0;
+    for (const [index, x] of list.entries()) {
+      checkStop();
+      active = x;
+      step = '合成视频';
+      const desc = 'B' + x.r + '　·　第 ' + (index + 1) + ' / ' + list.length + ' 段';
+      info.textContent = desc;
+      input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(x.file) });
+      const v = await input.getPrimaryVideoTrack(),
+        a = await input.getPrimaryAudioTrack();
+      const sink = new M.VideoSampleSink(v);
+      function* times() {
+        for (let f = 0; f < x.n; f++)
+          yield Math.min(x.p.start + f / FPS, checked.get(x.file) - 0.0001);
+      }
+      const audio = soundBlocks(M, a, x, !joins(list[index - 1], x), !joins(x, list[index + 1]));
+      const y = 560 - x.h / 2;
+      ctx.fillStyle = 'black';
+      ctx.fillRect(0, 0, 1920, 1080);
+      ctx.drawImage(render(x.r, x.j), 0, 0);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(60, y, 1120, x.h);
+      ctx.clip();
+      let f = 0,
+        seen = false;
+      try {
+        for await (const sample of sink.samplesAtTimestamps(times())) {
+          try {
+            checkStop();
+            if (sample) {
+              const w = sample.displayWidth,
+                h = sample.displayHeight,
+                z = Math.min(1120 / w, x.h / h);
+              sample.draw(ctx, 620 - (w * z) / 2, 560 - (h * z) / 2, w * z, h * z);
+              seen = true;
+            } else if (!seen) throw Error('起点没有视频画面，请稍微后移。');
+          } finally {
+            sample?.close();
+          }
+          if (f % 120 === 0) {
+            step = '合成声音';
+            await sound.add((await audio.next()).value);
+            step = '合成视频';
+          }
+          await pictures.add(frames / FPS, 1 / FPS, { keyFrame: f === 0 });
+          f++;
+          frames++;
+          if (performance.now() - last > 120) {
+            progress.value = frames;
+            info.textContent = desc + '　·　' + Math.floor((frames / total) * 100) + '%';
+            await new Promise((r) => setTimeout(r, 0));
+            last = performance.now();
+          }
+        }
+      } finally {
+        await audio.return();
+        ctx.restore();
+      }
+      if (f !== x.n) throw Error('原视频帧数不足，请检查选段。');
+      input.dispose();
+      input = null;
+    }
+    active = null;
+    checkStop();
+    step = '保存文件';
+    info.textContent = '正在写入文件…';
+    progress.value = total;
+    pictures.close();
+    sound.close();
+    await outputFile.finalize();
+    checkStop();
+    if (writer) {
+      await writer.close();
+      writer = null;
+    } else download(new Blob([target.buffer], { type: 'video/mp4' }), name);
+    const result = '已导出 ' + (disk?.name || name) + '　·　' + clockText(total / FPS);
+    $('status').textContent = result;
+    msg(result);
+  } catch (e) {
+    if (writer) await writer.abort().catch(() => {});
+    if (outputFile?.state === 'started') await outputFile.cancel().catch(() => {});
+    if (abort || e.name === 'AbortError') {
+      if (abort) {
+        $('status').textContent = '已取消导出。';
+        msg('已取消导出。');
+      }
+      return;
+    }
+    console.error(step, e);
+    const error =
+      (active ? 'B' + active.r + ' 第 ' + (active.j + 1) + ' 页 · ' : '') +
+      (e.name === 'Error' && /[一-龥]/.test(e.message)
+        ? e.message
+        : step + '失败，请检查素材或选择其他保存位置。');
+    if (active) go(active.r, active.j);
+    $('rangeTabs').hidden = true;
+    $('status').textContent = error;
+    if (job.open) job.close();
+    if (!$('exports').open) $('exports').showModal();
+    $('scope').textContent = error;
+    $('makeMovie').textContent = '返回编辑';
+    $('makeMovie').onclick = () => $('exports').close();
+    $('expNote').hidden = false;
+    $('expNote').textContent = '也可在「使用帮助」中查看备用合成方法。';
+  } finally {
+    input?.dispose();
+    busy = false;
+    if (job.open) job.close();
+    title.textContent = old;
+    sync();
+  }
+}

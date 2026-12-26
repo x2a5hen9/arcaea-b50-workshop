@@ -1,0 +1,63 @@
+# B50 模板工坊
+
+在浏览器里把 Arcaea 分表、谱面片段和逐曲点评排成视频。文件留在本机，无需账号、后台服务或 API 密钥。
+
+**想做视频**　打开离线版里的 `B50模板工坊.html`，也可以在本仓库双击 [src/index.html](src/index.html)。用桌面版 Chrome 或 Edge 打开，点击「先试用示例」就能看布局。[使用说明](使用说明.txt) 介绍了选段、保存和导出。
+
+**想改模板**　直接修改 `src/`，刷新开发页就能预览。导出的用户包是单文件 HTML 加使用说明和可选合成器。打包时会把 CSS、脚本、媒体库和许可正文内嵌到页面中。
+
+## 从源码构建
+
+Windows 下双击 `构建.cmd`，或在项目根目录运行以下命令。构建只需要 Python 3.9 及以上的标准库，可断网运行。
+
+```powershell
+python -B build.py
+```
+
+- `dist/B50模板工坊.html` 是可单独打开的编辑器。
+- `dist/B50模板工坊-离线版-v版本号.zip` 是给玩家的离线包。每次只打包明确指定的四个文件。
+- 版本号取自 [VERSION](VERSION)。修改源码后请重新构建。请勿直接编辑生成的 HTML。
+
+首次打开工程时，优先确认裁图和所选谱面的版本。仅支持 Yurisaki 五列十行的完整 B50 原图。成绩卡保留原图像素，未做 OCR。文件名按 B 编号匹配，重号会跳过。工程 JSON 存成绩卡、点评、推荐度和时间，重开后还需重新选择视频。
+
+## 去哪里改
+
+| 改动 | 入口 |
+| --- | --- |
+| 按钮、对话框与界面样式 | [index.html](src/index.html) 和 [style.css](src/style.css) |
+| 新分表格式和裁切 | [core/boards.js](src/core/boards.js) |
+| 视频文件名识别与重号处理 | [core/matching.js](src/core/matching.js) |
+| 曲目排序、页码、时间与连续片段 | [core/timeline.js](src/core/timeline.js) |
+| 视频排版、配色、文字和透明窗口 | [stage.js](src/stage.js) |
+| 工程状态、读写与旧版导入 | [state.js](src/state.js) 和 [project.js](src/project.js) |
+| 逐曲编辑、播放与选段 | [editor.js](src/editor.js) 和 [media.js](src/media.js) |
+| 导出选项、叠图、MP4 | [dialog.js](src/export/dialog.js)、[images.js](src/export/images.js)、[movie.js](src/export/movie.js) |
+| 备用合成器 | [视频合成器.py](视频合成器.py)，需要 Tk 和 FFmpeg |
+
+### 新增一个分表格式
+
+在 [boardFormats](src/core/boards.js) 里添加一项。用 `accepts(width, height)` 判断图片尺寸，`sourceRect(index, width, height)` 返回原图上的左边、顶边、宽和高。索引 0 对应 B1，49 对应 B50。工坊把成绩卡统一排到 1700 × 1000 的图集上。不同布局如果尺寸相同，要先增加手动选择或额外识别条件，避免误选。更新导入提示和首尾卡片测试。
+
+### 修改画面与工程
+
+- [index.html](src/index.html) 决定经典脚本加载顺序。开发页和离线版使用同一个顺序。新脚本放在 `src/` 下并在 `main.js` 前引用，避免依赖网络资源。
+- `core/` 的匹配和时间计算独立于界面。当前 UI 脚本共享状态，`main.js` 最后启动。新功能优先把可独立测试的逻辑放在 `core/` 中。
+- `stage.js` 同时绘制预览、透明 PNG 和视频底图。改窗口位置时，同步核对 MP4 绘制、CSV、备用合成器及帮助里的窗口坐标。
+- 工程格式目前是 `b50-overlay-v1`。页的起止时间以原视频秒数保存，曲目在 JSON 中按 B1 到 B50 存储，播放按 B50 到 B1 排列。新增字段请给旧工程提供默认值，避免直接改变已有字段含义。
+
+## 验证
+
+```powershell
+python -B build.py
+python -B -m unittest discover -s tests -v
+node tests/core.cjs
+python -B tests/browser.py
+```
+
+第一组测试验证离线包、依赖校验和备用合成器。第二组用 Node.js 内置模块检查裁切、匹配和时间轴。最后一项可选，需要 Python Playwright 和带 WebCodecs 的 Chrome，使用临时生成的无声视频测试开发页与发行页，包括工程保存、ZIP 和 MP4。所有测试都不需要私人素材。发布前可再用自己的有声素材验证切歌和翻页。
+
+## 分发与依赖
+
+- 源码包可用 `git archive --format=zip --prefix=b50-workshop/ -o dist/b50-workshop-source.zip HEAD` 生成。先确认 `git status` 和 `git ls-files`，只分享需要的内容。源码包不含 Git 历史。
+- [Mediabunny 1.66.8](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz) 是未修改的浏览器版依赖，来自 npm 包的 `dist/bundles/mediabunny.min.cjs`，仓库中以 `.js` 后缀保存。原始源码在同一包内。随附 [MPL 2.0](vendor/MPL-2.0.txt)。升级时同步更新构建脚本中的来源与校验值。
+- 项目自身尚未指定开放源代码许可证。请自备有权使用的谱面、分表和音频。个人工程、预览、谱面、成片与本地工具链均不随仓库分发。

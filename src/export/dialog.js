@@ -1,0 +1,98 @@
+'use strict';
+let currentOnly = false;
+function pagePlan(single) {
+  return planClips(tracks, movies, single ? { rank, pg } : null);
+}
+function jumpTo(x, el) {
+  $('exports').close();
+  go(x.r, x.j);
+  if (el === 'pick') $('pick').click();
+  else if (el === 'multi') $('multi').click();
+  else {
+    $(el).focus();
+    $(el).scrollIntoView({ block: 'nearest' });
+  }
+}
+function planUI(single = false) {
+  currentOnly = single;
+  $('thisClip').textContent =
+    '当前页 · B' + rank + (track().pages.length > 1 ? ' 第' + (pg + 1) + '页' : '');
+  $('thisClip').setAttribute('aria-pressed', String(single));
+  $('allClips').setAttribute('aria-pressed', String(!single));
+  const list = pagePlan(single),
+    btn = $('makeMovie'),
+    note = $('expNote');
+  function prompt(title, label, action, caption = '') {
+    $('scope').textContent = title;
+    btn.textContent = label;
+    btn.onclick = action;
+    note.textContent = caption;
+    note.hidden = !caption;
+  }
+  const first = list[0] || { r: rank, j: pg, file: movies.get(rank), p: track().pages[pg] };
+  const missing = list.filter((x) => !x.file);
+  const ids = new Set(missing.map((x) => x.r));
+  if ((!first.file && !list.length) || missing.length) {
+    const x = missing[0] || first;
+    if (ids.size > 1)
+      return prompt(
+        ids.size + ' 首歌还没配视频',
+        '批量选择谱面视频',
+        () => jumpTo(x, 'multi'),
+        '文件名以排名开头，如 B50-曲名.mp4。',
+      );
+    return prompt(
+      positioned(x.p) ? '这段还缺原视频。' : '还没有可导出的片段。',
+      '选择 B' + x.r + ' 的视频',
+      () => jumpTo(x, 'pick'),
+    );
+  }
+  const bad = list.find((x) => !positioned(x.p) || x.n < 6 || x.n > 108000);
+  if (!list.length || bad) {
+    const x = bad || first,
+      empty = x.p.start == null && x.p.end == null;
+    const label = empty
+      ? '拖动播放条，设好起点和终点。'
+      : !positioned(x.p)
+        ? '请检查片段的起点和终点。'
+        : '每段时长应在 0.1 秒到 30 分钟之间。';
+    return prompt(label, '去截取 B' + x.r + ' 的片段', () =>
+      jumpTo(x, x.p.start == null ? 'seek' : 'clipOut'),
+    );
+  }
+  if (single && over)
+    return prompt('当前页的点评太长了。', '去修改点评', () => jumpTo(first, 'review'));
+  const total = list.reduce((a, x) => a + x.n, 0),
+    count = new Set(list.map((x) => x.r)).size;
+  const title = single
+    ? clockText(total / 60)
+    : count + ' 首歌 · ' + list.length + ' 个片段 · ' + clockText(total / 60);
+  if (
+    !window.VideoEncoder ||
+    !window.AudioEncoder ||
+    !window.VideoDecoder ||
+    !window.AudioDecoder ||
+    typeof Mediabunny === 'undefined'
+  )
+    return prompt('浏览器不支持直接导出，请用桌面版 Chrome 或 Edge。', '查看备用合成方法', () =>
+      $('more').click(),
+    );
+  prompt(
+    title,
+    '导出 MP4',
+    () => makeMP4(list, total),
+    '1080p · 60 帧 · 保留原声' +
+      (!single && list.length < tracks.reduce((n, t) => n + t.pages.length, 0)
+        ? ' · 仅导出已选段'
+        : ''),
+  );
+}
+$('export').onclick = () => {
+  video.pause();
+  $('otherExports').open = false;
+  $('rangeTabs').hidden = !pagePlan(false).length;
+  planUI(false);
+  $('exports').showModal();
+};
+$('thisClip').onclick = () => planUI(true);
+$('allClips').onclick = () => planUI(false);

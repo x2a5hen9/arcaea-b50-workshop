@@ -1,818 +1,288 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>B50 模板工坊 · 逐曲叠图</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#0e0f18;color:#eeedf8;font:14px/1.55 'Segoe UI','Microsoft YaHei',sans-serif;color-scheme:dark}button,input,textarea,select{font:inherit;color:inherit;background:#212333;border:1px solid #38394b;padding:8px 12px;border-radius:7px;min-width:0}button,select{cursor:pointer}button:hover{background:#34354c;border-color:#9f90ca}button:disabled{opacity:.35;pointer-events:none}button.main{background:#c7b5fa;border-color:transparent;color:#1d142c;font-weight:650}button.main:hover{background:#deceff}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding:16px 2vw;border-bottom:1px solid #303144;background:#171823}.logo{font-size:19px;letter-spacing:1px;font-weight:600}.logo b{color:#c9b2ff;font-size:23px}.sp{flex:1}small,.sub,label{color:#abaec6;font-size:13px}main{max-width:1900px;margin:auto;padding:22px 2vw;display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:22px}.card{background:#191b28;border:1px solid #2c3041;border-radius:12px;padding:18px}h2{font-size:16px;font-weight:550;margin:0}button.slim{padding:5px 12px}#preview{width:100%;height:auto;display:block;border-radius:7px;box-shadow:0 12px 40px #0003;margin:14px 0;background:conic-gradient(#222536 25%,#2a2d40 0 50%,#222536 0 75%,#2a2d40 0) 0 0/28px 28px}#nav{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;margin-top:12px}#nav button{padding:5px 0;font:14px/1.5 Consolas,monospace;position:relative}#nav .ready:after{content:'';position:absolute;right:4px;top:5px;background:#8bded5;border-radius:50%;width:5px;height:5px}#nav .active{border-color:#c6b6ff;background:#443667;color:white}.mint{color:#9ce4db}.panel{display:flex;flex-direction:column;gap:13px}.panel input,.panel textarea,.panel select{display:block;background:#11121e;width:100%;margin-top:5px;color:white}.panel textarea{resize:vertical;min-height:130px;line-height:1.65}.panel label{flex:1}hr{border:none;background:#313345;height:1px;width:100%;margin:1px 0}#stars{display:flex;gap:2px}#stars button{padding:1px 4px;border:0;background:none;font-size:24px;color:#c6adff}#stars button:last-child{font-size:12px;color:#aaacc2}#hint{font-size:13px;color:#b8bbd4}.warn,#hint.warn{color:#ffad9d}a{color:#cab3ff}#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);padding:11px 20px;border:1px solid #9986c7;background:#26263c;border-radius:8px;z-index:6;box-shadow:0 4px 24px #0009}#mode{letter-spacing:1px;font-size:12px;color:#92dece;border:1px solid #346261;border-radius:25px;padding:3px 12px}#status{line-height:1.8;min-height:24px}details{margin-top:16px;color:#b7bbcf}summary{cursor:pointer;color:#e3d7ff}code{color:#c5b7ff}.fit{display:grid;grid-template-columns:1fr 1fr;gap:8px}.panel .row{gap:6px}.hero{border-left:2px solid #9980d2;padding-left:11px}#slot{font:19px Consolas;color:#decaff}dialog{max-width:480px;background:#202132;color:#fff;border:1px solid #51536a;border-radius:12px}dialog::backdrop{background:#0009}progress{width:100%;accent-color:#c6adff}#clip{max-width:100%;width:100%;height:42px;margin:0;display:block}#clip[hidden]{display:none}
-@media(max-width:960px){main{grid-template-columns:1fr}.panel{order:2}header .sub{display:none}}@media(max-width:570px){#nav{grid-template-columns:repeat(5,1fr)}.card{padding:12px}header{gap:6px}header button{font-size:12px;padding:7px}.logo{width:100%}}
-
-[hidden],.home .editOnly,body:not(.home) #welcome{display:none!important}
-body{min-height:100vh;background:radial-gradient(ellipse at 66% 15%,#211f36a8,transparent 64%),#0e0f18}
-header{padding:12px 2.5vw}
-button.plain{background:none;border-color:transparent;color:#c7c6dc}
-button.plain:hover{color:white;background:#ffffff0e}
-#welcome{width:min(1220px,90%);min-height:calc(100vh - 76px);margin:auto;display:grid;grid-template-columns:39% 61%;align-items:center;padding:40px 0 9vh}
-.eyebrow{font-size:12px;font-weight:600;color:#acabdb;letter-spacing:4px}
-h1{font-size:clamp(36px,4vw,60px);line-height:1.23;margin:18px 0 16px;letter-spacing:-.025em}
-.intro p{color:#c0bfd8;font-size:16px;margin:0 0 38px}
-#import{padding:13px 28px;font-size:16px;font-weight:600}
-.intro small{display:block;margin:12px 0 26px}
-.intro button.plain{padding:4px 0;color:#d4c7fb}
-.intro i{height:13px;width:1px;background:#474359;margin:0 8px}
-.sample{position:relative;isolation:isolate}
-.sample:before{content:'';position:absolute;inset:-10% -4%;background:radial-gradient(ellipse,#6f53c25e,transparent 70%);z-index:-1}
-.sample canvas{width:100%;display:block;box-shadow:0 20px 64px #0006;border-radius:10px}
-.sample .row{margin:14px 2px;color:#a9a5c2;font-size:13px}
-main{padding:18px 2.5vw;grid-template-columns:minmax(0,1fr) 342px;align-items:start;max-width:1700px}
-#stage{position:relative;margin:12px 0 0}#preview{margin:0}#dropVideo{position:absolute;left:32.29%;top:51.85%;transform:translate(-50%,-50%);padding:12px 18px;border-color:#9682d2;background:#37304f;color:white;font-weight:500}
-#dropVideo:hover{background:#524573}
-#clip{display:none}
-#playerBar{margin:8px 0 0;background:#1a1c2b;border-radius:8px;padding:6px 8px;gap:10px;font:13px Consolas,monospace;color:#d8d9ef}
-#playerBar button{font:13px "Microsoft YaHei",sans-serif;padding:5px 9px}
-#play{min-width:70px}
-#seek{flex:1;padding:0;appearance:none;min-width:70px;height:7px;border:none;background:#42455c;cursor:pointer;accent-color:#c9b3fb}
-#seek::-webkit-slider-thumb{appearance:none;background:#f2ebff;width:13px;height:13px;border-radius:100%;box-shadow:0 0 0 2px #1f203c}
-@media(max-width:560px){#length,#mute{display:none}}
-.strip{margin:8px 0 12px;min-height:22px}#movieInfo{overflow-wrap:anywhere;flex:1 1 78%}
-.panel{gap:11px}.panel h2 b{display:inline-grid;place-items:center;background:#35304e;color:#d4c4ff;font-size:13px;height:23px;width:23px;border-radius:7px;margin-right:9px}
-.panel hr{margin:4px 0}#pick{color:#d9ccff;border-color:#615480;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#status{margin:10px 5px}
-.bounds{display:grid;grid-template-columns:auto 1fr;gap:8px}.bounds input{margin:0;padding:6px 10px}
-#extras{margin:0}#extras>label,#extras>.fit,#fit{display:block;margin-top:10px}#extras>.fit{display:grid}
-dialog{padding:22px;width:min(490px,94vw);max-height:85vh;box-shadow:0 8px 40px #0006}dialog p{line-height:1.8;color:#d8d8ea}dialog details{border-top:1px solid #39394f;padding-top:14px}
-#exports .out{width:100%}#exports small,#retry{display:block;line-height:1.7;margin:8px 0}#exports hr{margin:18px 0}#more{padding:4px 0;color:#d1bfff}
-@media(max-width:1120px){main{grid-template-columns:minmax(0,1fr) 308px;gap:14px}#nav{grid-template-columns:repeat(5,1fr)}#welcome{grid-template-columns:43% 57%}.intro p{font-size:14px}}
-@media(max-width:900px){main{display:flex;flex-direction:column}section,aside{width:100%}#welcome{display:block;width:min(90%,580px);text-align:center}.intro .row{justify-content:center}.sample{margin-top:30px}.intro p{margin-bottom:22px}h1 br{display:none}h1{font-size:30px}#songs{display:none}#songs.expanded{display:block}}
-@media(max-width:580px){.logo{width:auto}.editOnly#save,.editOnly#export{padding:6px 9px}#dropVideo{padding:7px;font-size:12px}.songbar{gap:4px}.songbar button{padding:5px 7px;font-size:12px}header{flex-wrap:wrap}#mode{display:none}}
-#exports{max-width:425px;background:#191b28;border-color:#3a3c51;padding:24px}
-#exports h2{font-size:19px}
-#rangeTabs{margin:20px 0 12px;gap:3px;padding:3px;background:#10111c;border-radius:9px}
-#rangeTabs button{flex:1;padding:7px;border:none;color:#abaabf;background:transparent}
-#rangeTabs [aria-pressed=true]{background:#38354d;color:white}
-#scope{color:#e0e0f6;margin:18px 0;text-align:center}
-#makeMovie{font-size:16px;padding:12px}
-#expNote{text-align:center;margin:10px 0 0!important}
-#otherExports summary{font-size:13px;color:#bcbcd3}
-#otherExports .row{margin-top:14px}
-#otherExports .row button{flex:1;padding:7px 3px;font-size:13px}
-</style>
-<body class="home">
-<header><div class="logo"><b>◇ B50</b> 模板工坊</div><span class="sp"></span>
-<button id="helpBtn" class="plain">使用帮助</button>
-<button id="change" class="editOnly plain">换分表</button><button class="editOnly" id="openAgain">打开工程</button>
-<button id="save" class="editOnly" title="下载可继续编辑的 JSON 文件">保存工程</button><button id="export" class="editOnly main">导出</button>
-<input type="file" accept="image/png,image/jpeg,image/webp" id="board" hidden><input type="file" accept=".json" id="project" hidden></header>
-<div id="welcome">
- <div class="intro">
- <span class="eyebrow">ARCAEA　 /　 B50</span>
- <h1>制作你的<br>逐曲分析视频</h1>
- <p>导入分表，选一段谱面，写下你的打法。</p>
- <button class="main" id="import">＋　导入分表图</button>
- <small>也可以拖入 Yurisaki 的 5 列 × 10 行完整原图</small>
- <div class="row"><button id="load" class="plain">打开已存工程</button><i></i><button id="demo" class="plain">先试用示例 →</button></div>
- </div>
- <div class="sample"><canvas id="example" width="1920" height="1080" aria-label="逐曲视频示例"></canvas><div class="row"><span>成片布局示例</span><span class="sp"></span><span>1920 × 1080</span></div></div>
-</div>
-<main class="editOnly"><section>
-<div class="row songbar"><strong id="slot">B50</strong><span id="mode">示例</span><span id="format" hidden></span>
-<button class="plain" id="choose">全部曲目 ▾</button><div class="sp"></div><button class="slim" id="prev">‹ 上一首</button><button class="slim" id="next">下一首 ›</button></div>
-<div id="stage"><canvas id="preview" width="1920" height="1080"></canvas>
-<button id="dropVideo">＋ 选择谱面视频</button></div>
-<video id="clip" hidden playsinline></video>
-<div class="row" id="playerBar" hidden>
-<button class="slim" id="play">▶ 播放</button><span id="now">00:00.00</span>
-<input type="range" min="0" max="1" step="0.01" value="0" id="seek" aria-label="拖动选择播放位置"><span id="length">00:00</span>
-<button class="plain slim" id="mute">静音</button></div>
-<div class="row strip"><span id="movieInfo" class="sub"></span><div class="sp"></div><button class="slim plain" id="remove" hidden>移除</button></div>
-<div class="card" id="songs"><div class="row"><h2>切换曲目</h2><small id="count"></small><div class="sp"></div><small class="mint">● 有点评</small><small style="color:#82d3ec">━ 有视频</small></div><div id="nav"></div></div>
-</section><aside><div class="card panel">
-<div class="row"><h2><b>1</b>选视频</h2><span class="sp"></span><button class="slim plain" id="multi" title="多选文件，文件名用 B50、B49 等排名开头">批量匹配</button></div>
-<button id="pick">选择本曲视频</button>
-<input id="movies" type="file" multiple accept="video/*" hidden><input type="file" accept="video/*" id="media" hidden>
-<hr>
-<div class="row"><h2><b>2</b>截取片段</h2><span class="sp"></span><button class="slim" id="audition" disabled>▶ 试看</button></div>
-<div class="bounds">
- <button class="slim" id="markIn" disabled>设为起点</button><input id="clipIn" type="number" placeholder="起点（秒）" aria-label="起点秒" step=".001" min="0">
- <button class="slim" id="markOut" disabled>设为终点</button><input id="clipOut" type="number" placeholder="终点（秒）" aria-label="终点秒" step=".001" min="0">
-</div><small id="span"></small><hr>
-<div class="row"><h2><b>3</b>写点评</h2><div class="sp"></div><button class="slim" id="add">＋ 加一页</button></div>
-<div class="row" id="pages" hidden><button class="slim" id="back">‹</button><small id="page"></small><button class="slim" id="forward">›</button><span class="sp"></span><button class="slim plain" id="del">删页</button></div>
-<textarea id="review" rows="4" maxlength="1800" placeholder="这段难在哪？你是怎么打的？"></textarea>
-<div id="hint"></div>
-<div class="row"><small>推荐程度</small><div id="stars"></div></div>
-<hr><details id="extras"><summary>署名、日期与画面设置</summary>
-<label>全片署名<input id="player" maxlength="28" placeholder="可留空"></label><label>本曲达成日期<input type="date" id="date"></label>
-<div class="fit"><label>谱面画幅<select id="ratio"><option>4:3</option><option>16:9</option></select></label><label>章节配色<select id="theme"><option value="-1">跟随排名</option><option value="0">雾青</option><option value="1">冰蓝</option><option value="2">暮樱</option><option value="3">绯红</option><option value="4">深空</option></select></label></div>
-<button id="fit" class="slim" disabled>按视频重设所有画幅</button></details>
-</div><div class="sub" id="status" role="status"></div></aside></main>
-<dialog id="exports" aria-labelledby="expTitle">
-<form method="dialog" class="row"><h2 id="expTitle">导出视频</h2><span class="sp"></span><button class="slim plain" aria-label="关闭">✕</button></form>
-<div id="rangeTabs" class="row"><button id="allClips" aria-pressed="true">全部已选片段</button><button id="thisClip" aria-pressed="false">仅当前页</button></div>
-<p id="scope"></p>
-<button class="out main" id="makeMovie"></button>
-<small id="expNote"></small>
-<details id="otherExports"><summary>在剪映或 PR 里自己剪</summary>
-<div class="row"><button id="one">当前页图片 · PNG</button><button id="batch">全部图片 · ZIP</button></div>
-<small>把透明图片放在谱面视频上方。ZIP 还包含剪辑清单。</small>
-<a id="retry" hidden>重新下载上次的 ZIP</a>
-<small id="geom" hidden></small>
-<button id="more" class="plain">使用备用合成器 →</button></details></dialog>
-<dialog id="help"><form method="dialog" class="row"><h2>使用帮助</h2><span class="sp"></span><button class="slim plain">关闭 ×</button></form>
-<details><summary>什么样的分表能用？</summary><p>请用 Yurisaki 的 5 列 10 行完整原图，如 1920 × 1750 或 1280 × 1167。支持 JPG、PNG 和 WebP，宽度至少 960 像素，文件不超过 32 MB。</p><p>工坊直接裁出 50 张成绩卡。请检查首尾是否切边。暂不支持 B30、裁剪图或其他排版。</p></details>
-<details><summary>怎么配视频、选段和翻页？</summary><p>选一首试看，或把多首视频放在同一文件夹，按排名取名如 B50-曲名.mp4、B49-曲名.mp4，点「批量匹配」多选。每个排名只留一个文件。浏览器无法播放时建议用 H.264 MP4。</p>
-<p>拖动播放条，分别点「设为起点」和「设为终点」，也能直接填秒数。点「＋ 加一页」继续写。相邻两页首尾时间相同就会连续播放。每首最多 20 页。</p></details>
-<details><summary>如何保存，下次接着做？</summary><p>点「保存工程」下载 JSON。下次打开这个文件，再选一次视频。工程包含成绩卡、点评和时间，不含原视频。换表前记得保存。</p><p>导入旧版逐曲工程时，先载入对应分表，再按排名导入旧 JSON。请确认两份排名一致。</p></details>
-<details><summary>怎么导出视频？</summary><p>选好视频和起止时间，点右上角「导出」→「导出 MP4」。默认把已选片段按 B50 到 B1 合成一条视频。选「当前页」可只导出一段。</p><p>建议用桌面版 Chrome 或 Edge。合成时不要关掉页面。打开旧工程后，请重新选择本机视频。</p></details>
-<details id="mp4"><summary>浏览器无法导出时，怎么用备用合成器？</summary><p>① 安装带 Tk 的 Python 3.9 或以上版本，准备带 libx264 和 AAC 的 FFmpeg，把 ffmpeg.exe 放在合成器旁边或启动后手动选择。</p>
-<p>② 点「导出」→「在剪映或 PR 里自己剪」→「全部图片」。把视频放在同一个文件夹，按 B50-曲名.mp4 这样命名，每个排名一个文件。</p>
-<p>③ 双击「启动视频合成器.cmd」，选择下载的 ZIP 原包、视频目录和输出目录。先试合成前两页，确认后再合成全部。</p>
-<p>只合成填了起止时间的页面，每段 0.1 秒至 30 分钟。输出 1080p 60 fps，保留谱面原声。只含逐曲部分。请自备可使用的素材。</p></details>
-<details><summary>如何放进 PR 或剪映？</summary><p>解压导出的 ZIP，按剪辑清单把谱面放下层，透明 PNG 原尺寸放上层。画布设为 1920 × 1080。谱面中心为 (620, 560)，4:3 窗口为 1120 × 840，16:9 为 1120 × 630。</p><p>只改一页可单独导出 PNG，替换对应叠图。ZIP 里有图片和清单，不含 PR 工程。</p></details></dialog>
-<div id="toast" hidden></div><dialog id="job"><h2>打包透明叠图</h2><p id="jobInfo"></p><progress id="progress"></progress><button id="cancel">取消</button></dialog>
-<script>
-'use strict'
-const $=id=>document.getElementById(id),pad=x=>String(x).padStart(2,'0'), C=$('preview'),video=$('clip')
-const output=document.createElement('canvas');output.width=1920;output.height=1080
-let g=C.getContext('2d')
-const palettes=[['#e7f0f6','#d9d4e9','#194f69','#298fa8','#16243a','#ffffff'],['#c9e6f0','#7b89b0','#174364','#135c81','#111d3b','#f5fbff'],['#f5dde8','#a784aa','#562a56','#953c72','#421d3a','#fff7fb'],['#512040','#aa385a','#591234','#ffadc8','#fff6fb','#260e24'],['#060c1c','#29124d','#231442','#cab6ff','#f7f4ff','#0a0a1c']]
-const movies=new Map()
-const clean=()=>({rating:0,date:'',ratio:'4:3',theme:-1,pages:[{text:''}]})
-let tracks=Array.from({length:50},clean),rank=50,pg=0,atlas=null,dirty=false,timer,over=false,busy=false,abort=false
-const track=()=>tracks[rank-1]
-tracks[49].rating=4;tracks[49].pages[0].text='这段最容易丢在**反手交互**。\n\n我会先把左手的位置记住，右手跟着节奏走。等到最后一拍再换手，后面的连打就顺多了。'
-function msg(s){clearTimeout(timer);$('toast').textContent=s;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3500)}
-function line(x,y,u,v,c,w=1){g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=c;g.lineWidth=w;g.stroke()}
-function poly(points,c){g.fillStyle=c;g.beginPath();for(const [x,y] of points)g.lineTo(x,y);g.closePath();g.fill()}
-function diamond(x,y,r,c){poly([[x-r,y],[x,y-r],[x+r,y],[x,y+r]],c)}
-function font(size,b=false){g.font=(b?'600 ':'400 ')+size+'px "Century Gothic","Segoe UI","Microsoft YaHei",sans-serif'}
-function text(s,x,y,size,color,align='left',bold=false,w=1600){font(size,bold);g.fillStyle=color;g.textAlign=align;g.fillText(s,x,y,w)}
-function box(x,y,w,h,c,cut=16){poly([[x+cut,y],[x+w,y],[x+w,y+h-cut],[x+w-cut,y+h],[x,y+h],[x,y+cut]],c)}
-function gradient(a,b){let l=g.createLinearGradient(0,0,1920,1080);l.addColorStop(0,a);l.addColorStop(1,b);return l}
-function sample(r,x,y){
- g.fillStyle='#f6f5ff';g.fillRect(x,y,646,190)
- g.save();g.translate(x+95,y+95);g.beginPath();g.rect(-87,-87,174,174);g.clip()
- let gr=g.createLinearGradient(-75,-75,80,80);gr.addColorStop(0,'#60e6f6');gr.addColorStop(.5,'#6f52c0');gr.addColorStop(1,'#141339');g.fillStyle=gr;g.fillRect(-90,-90,180,180)
- for(let i=0;i<15;i++){g.rotate(.136);g.strokeStyle='#fff8';g.lineWidth=1.5;g.strokeRect(-36-i*2,-36-i*2,72+i*4,72+i*4)}
- diamond(0,0,32,'#fff');diamond(0,0,22,'#6456ad');g.restore()
- text('Sample   /   '+pad(r),x+210,y+49,32,'#422e67');text('#'+r,x+615,y+49,28,'#807996','right')
- text("09'920'000",x+206,y+119,64,'#1b2132');text('FUTURE   10.9     /     PTT   12.7000',x+210,y+166,24,'#665883')
-}
-function note(s,ink,accent,size=32){
- let lines=[[]],width=0
- for(const part of s.split(/(\*\*[^*\n]+\*\*)/g)){
-  const b=part.startsWith('**')&&part.endsWith('**')&&part.length>4
-  font(size,b)
-  for(const ch of b?part.slice(2,-2):part){
-   if(ch==='\n'){lines.push([]);width=0;continue}
-   const w=g.measureText(ch).width
-   if(width+w>550&&!/[，。！？、；：）”]/.test(ch)||width+w>580){lines.push([]);width=0}
-   lines.at(-1).push([ch,width,b]);width+=w
-  }
- }
- if(lines.length>9&&size===32)return note(s,ink,accent,30)
- if(lines.length>10&&size===30)return note(s,ink,accent,28)
- const spacing=Math.min(50,Math.floor(362/Math.max(1,Math.min(11,lines.length)-1)))
- for(const [i,chars] of lines.slice(0,11).entries())for(const [ch,d,b] of chars)text(ch,1264+d,504+i*spacing,size,b?accent:ink,'left',b)
- return lines.length
-}
-
-function demoScene(Y,h){
- g.save();g.translate(60,Y);g.scale(1120,h);g.beginPath();g.rect(0,0,1,1);g.clip()
- const sky=g.createLinearGradient(0,0,0,1)
- sky.addColorStop(0,'#12132e');sky.addColorStop(.46,'#7963bc');sky.addColorStop(.75,'#efb8c5');sky.addColorStop(1,'#b38ac4')
- g.fillStyle=sky;g.fillRect(0,0,1,1)
- for(let i=0;i<115;i++)diamond(i*71%113/113,i*19%83/120,.0009+i%5*.00028,'#ffffffbd')
- for(let i=0;i<3;i++){
-  g.save();g.translate(.5,.41);g.rotate(-.37)
-  g.strokeStyle=['#c4bde880','#eeefff44','#fff8'][i];g.lineWidth=.0015
-  g.beginPath();g.ellipse(0,0,.29+.09*i,.24+.05*i,.05,0,Math.PI*2);g.stroke();g.restore()
- }
- for(let i=0;i<13;i++){const x=i/12;poly([[x-.17,1],[x,.38+.2*Math.sin(i*43)+.04*(i%3)],[x+.14,1]],i%2?'#1b215a87':'#38346e76')}
- for(const side of [-1,1]){
-  poly([[.5,.46],[.5+side*.08,.46],[.5+side*.6,1],[.5,1]],'#242244e8')
-  for(let i=0;i<3;i++)line(.5+side*.04*i,.46,.5+side*.30*i,1,'#dfd2ffcc',.002)
- }
- for(let i=0;i<8;i++){let k=(i*.133)**2;line(.42-.52*k,.46+.54*k,.58+.52*k,.46+.54*k,'#b0add961',.0018)}
- for(const [x,y,w,c] of [[.38,.73,.21,'#76f7fc'],[.57,.54,.1,'#ffafe5'],[.7,.88,.26,'#ffc3ff']])line(x-w/2,y,x+w/2,y,c,.014)
- line(0,.84,1,.84,'#d5c4ff',.006);diamond(.5,.84,.016,'#fffffd')
- g.restore()
- text('谱面预览',620,Y+h*.26,43,'#ffffff','center');text('D E M O',620,Y+h*.26+48,22,'#d6cdff','center')
-}
-function draw(r=rank,j=pg,live=true){
- const row=tracks[r-1],ch=Math.floor((50-r)/10),theme=row.theme<0?ch:row.theme
- const [a,b,d,m,ink,paper]=palettes[theme],height=row.ratio==='4:3'?840:630,Y=560-height/2
- g.clearRect(0,0,1920,1080);g.fillStyle=gradient(a,b);g.fillRect(0,0,1920,1080)
- for(let i=-9;i<20;i++){
-  line(0,148*i,1920,148*i-1130,'#fff2');line(0,148*i,1920,148*i+1130,'#fff1')
-  poly([[i*331,0],[i*331+180,0],[i*331-650,1080]],'#ffffff0e')
- }
- for(let i=0;i<90;i++)diamond(i*977%1920,(i*359+81)%1080,1+(i%8===0?4:1),'#ffffff88')
- g.fillStyle=paper+'e6';g.fillRect(0,0,1920,90);line(0,89,1920,89,m+'88',2)
- text('Player Bests',58,60,44,ink)
- poly([[345,0],[540,0],[485,90],[290,90]],d);text('B'+r,414,62,46,'white','center',true)
- text($('player').value.trim(),916,59,38,ink,'center',false,660)
- for(let i=0;i<50;i++){let x=1310+6.45*i;poly([[x,40],[x+4.6,40],[x-.4,53],[x-5,53]],i<r?m:m+'42')}
- text('CHAPTER  '+['I','II','III','IV','V'][ch],1860,56,28,ink,'right',true)
- // Exact transparent footage aperture, using integer coordinates.
- box(48,Y-12,1144,height+24,paper+'ae',12)
- for(let i of [0,1])for(let k of [0,1]){
-  let x=i?1192:48,y=k?Y+height+12:Y-12
-  poly([[x,y],[x+(i?-32:32),y],[x,y+(k?-32:32)]],m)
- }
- g.clearRect(60,Y,1120,height)
- if(live&&!atlas&&video.hidden)demoScene(Y,height)
- if(live&&!busy&&video.readyState>=2&&!video.hidden){
-   const z=Math.min(1120/video.videoWidth,height/video.videoHeight)
-   g.drawImage(video,620-video.videoWidth*z/2,560-video.videoHeight*z/2,video.videoWidth*z,video.videoHeight*z)
- }
- box(1214,128,662,213,d+'e8')
- if(atlas)g.drawImage(atlas,((r-1)%5)*340,Math.floor((r-1)/5)*100,340,100,1222,139,646,190)
- else sample(r,1222,139)
- box(1214,362,662,(row.rating||row.date)?532:642,paper+'f3',23)
- diamond(1269,417,8,m);text('逐曲锐评',1296,428,32,ink,'left',true)
- text(pad(j+1)+'  /  '+pad(row.pages.length),1824,426,24,m,'right')
- line(1260,455,1830,455,m+'55',2)
- const n=note(row.pages[j].text,ink,m)
- if(row.rating||row.date)box(1214,914,662,90,paper+'e8')
- if(row.rating){text('推荐',1246,969,25,ink);for(let i=0;i<5;i++)text(i<row.rating?'★':'☆',1325+39*i,970,34,m)}
- text(row.date.replaceAll('-','.'),1835,971,31,ink,'right')
- line(48,1040,1876,1040,m+'70',1.5);diamond(962,1040,6,m)
- if(live){
-  over=n>11;$('hint').className=over?'warn':'';$('hint').textContent=over?'多出 '+(n-11)+' 行，请精简或加页。':'已用 '+(row.pages[j].text?n:0)+' / 11 行　·　**文字** 高亮'
-  $('one').disabled=over
-  $('geom').textContent='谱面窗口 1120 × '+height+'　中心 (620, 560)'
- }
- return n
-}
-function nav(){
- $('fit').disabled=!movies.size
- let total=0
- for(const el of $('nav').children){
-  const r=Number(el.dataset.r),done=tracks[r-1].pages.some(p=>p.text.trim())
-  el.title=movies.get(r)?.name||'未匹配视频'
-  el.style.borderBottomColor=movies.has(r)?'#82d3ec':''
-  el.classList.toggle('active',r===rank);el.classList.toggle('ready',done)
-  if(done)total++
- }
- $('count').textContent=total+' / 50 首已写'
-}
-function sync(){
- const t=track()
- $('pages').hidden=t.pages.length===1
- $('slot').textContent='B'+rank;$('page').textContent=(pg+1)+' / '+t.pages.length
- $('prev').disabled=rank>=50;$('next').disabled=rank<=1;$('back').disabled=pg===0;$('forward').disabled=pg===t.pages.length-1
- $('del').disabled=t.pages.length===1;$('add').disabled=t.pages.length>=20
- $('mode').textContent=atlas?'预览':'示例'
- for(const k of ['ratio','theme','date'])$(k).value=t[k]
- $('review').value=t.pages[pg].text
- Array.from($('stars').children).slice(0,5).forEach((el,i)=>el.textContent=i<t.rating?'★':'☆')
- showTrim();nav();draw()
-}
-let stopAt=null
-function showTrim(){
- const p=track().pages[pg]
- $('clipIn').value=p.start??'';$('clipOut').value=p.end??''
- trimStatus()
-}
-function trimStatus(){
- $('playerBar').hidden=video.hidden
- $('dropVideo').hidden=!video.hidden||!atlas
- updatePlayer()
- $('pick').textContent=video.hidden?'选择本曲视频':'更换本曲视频'
- const x=track().pages[pg]
- const invalid=x.start!=null&&x.end!=null&&x.start>=x.end
- const tooLong=!video.hidden&&Number.isFinite(video.duration)&&(x.end>video.duration+.01||x.start>=video.duration)
- const ok=x.start!=null&&x.end!=null&&!invalid&&!tooLong
- $('markIn').disabled=$('markOut').disabled=video.hidden||video.readyState<1
- $('audition').disabled=$('markIn').disabled||!ok
- $('span').textContent=invalid?'终点须晚于起点':tooLong?'选段超过视频时长':ok?(x.end-x.start).toFixed(2)+' 秒':video.hidden?'可直接填写原片秒数。':'拖动播放条，分别标记起点和终点。'
- $('span').className=tooLong||invalid?'warn':''
-}
-for(const [id,key] of [['In','start'],['Out','end']]){
- const input=$('clip'+id)
- input.oninput=()=>{
-  const page=track().pages[pg]
-  if(input.value===''||input.valueAsNumber<0)delete page[key]
-  else page[key]=input.valueAsNumber
-  dirty=true;stopAt=null;trimStatus()
- }
- $('mark'+id).onclick=()=>{input.value=video.currentTime.toFixed(3);input.oninput()}
-}
-$('audition').onclick=async()=>{
- const p=track().pages[pg];video.currentTime=p.start;stopAt=p.end
- try{await video.play()}catch{stopAt=null;msg('无法播放该选段')}
-}
-function aspect(v){
- const a=v.videoWidth/v.videoHeight
- return Math.abs(a-16/9)<0.03?'16:9':Math.abs(a-4/3)<0.03?'4:3':''
-}
-function hint(){
- const ratio=video.hidden?'':aspect(video)
- const info=$('movieInfo')
- info.textContent=info.textContent.replace(/　·　源视频为 (4:3|16:9)，请核对画幅。$/,'')
- if(ratio&&ratio!==track().ratio)info.textContent+='　·　源视频为 '+ratio+'，请核对画幅。'
-}
-function updatePlayer(){
- const duration=Number.isFinite(video.duration)?video.duration:0,time=video.currentTime||0
- const clock=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))
- $('now').textContent=clock(time)+'.'+pad(Math.floor(time*100)%100)
- $('length').textContent=clock(duration)
- const seek=$('seek'),x=track().pages[pg]
- seek.max=duration||1;seek.value=time;seek.disabled=!duration
- $('play').disabled=!duration
- const pos=t=>Math.max(0,Math.min(100,t/(duration||1)*100))+'%'
- const a=pos(x.start||0),b=pos(x.end||0),c=pos(time)
- seek.style.background=positioned(x)?'linear-gradient(to right,#48485e '+a+',#91e2d1 '+a+' '+b+',#48485e '+b+')':'linear-gradient(to right,#b8a0f2 '+c+',#48485e '+c+')'
-}
-$('play').onclick=async()=>{if(video.paused){try{await video.play()}catch{msg('浏览器无法播放，请换用 H.264 MP4。')}}else video.pause()}
-$('mute').onclick=()=>{video.muted=!video.muted;$('mute').textContent=video.muted?'取消静音':'静音'}
-$('seek').oninput=()=>{stopAt=null;video.currentTime=Number($('seek').value);updatePlayer()}
-video.ontimeupdate=updatePlayer
-video.onloadedmetadata=()=>{
- trimStatus()
- hint()
- const t=track().pages[pg].start
- if(Number.isFinite(t)&&t<video.duration)video.currentTime=t
-}
-video.onpause=()=>{stopAt=null;$('play').textContent='▶ 播放';updatePlayer()}
-function clearMovie(){video.pause();if(video.src)URL.revokeObjectURL(video.src);video.removeAttribute('src');video.load();video.hidden=$('remove').hidden=true;stopAt=null;trimStatus()}
-function showMovie(){
- clearMovie()
- const f=movies.get(rank)
- $('movieInfo').textContent=f?'B'+rank+'　'+f.name+'　·　已配 '+movies.size+' / 50 首':movies.size?'本曲暂无视频　·　已配 '+movies.size+' / 50 首':'批量匹配时，请按排名给视频命名，如 B50-曲名.mp4。'
- if(!f)return
- video.hidden=$('remove').hidden=false
- video.src=URL.createObjectURL(f)
-}
-function go(r,p=0){stopAt=null;video.pause();const change=rank!==r;rank=r;pg=p;if(change)showMovie();sync()}
-for(let r=50;r>0;r--){let b=document.createElement('button');b.dataset.r=r;b.textContent='B'+r;b.onclick=()=>go(r);$('nav').append(b)}
-for(let i=1;i<=6;i++){let b=document.createElement('button');b.textContent=i===6?'清空':'☆';b.title=i===6?'清空':i+' 星';b.onclick=()=>{track().rating=i%6;dirty=true;sync()};$('stars').append(b)}
-$('prev').onclick=()=>go(rank+1);$('next').onclick=()=>go(rank-1)
-$('back').onclick=()=>go(rank,pg-1);$('forward').onclick=()=>go(rank,pg+1)
-$('add').onclick=()=>{track().pages.splice(pg+1,0,{text:''});dirty=true;go(rank,pg+1);$('review').focus()}
-$('del').onclick=()=>{if(track().pages[pg].text&&!confirm('删除当前页的锐评？'))return;track().pages.splice(pg,1);dirty=true;go(rank,Math.max(0,pg-1))}
-for(const k of ['ratio','date','theme'])$(k).onchange=()=>{if(k==='ratio')track().manualRatio=true;track()[k]=k==='theme'?Number($(k).value):$(k).value;dirty=true;hint();draw()}
-$('review').oninput=()=>{track().pages[pg].text=$('review').value;dirty=true;draw();nav()}
-$('player').oninput=()=>{dirty=true;draw()}
-function pick(btn,input,fn){
- $(btn).onclick=()=>$(input).click()
- $(input).onchange=async()=>{const f=$(input).files[0];$(input).value='';if(f)try{await fn(f)}catch(e){msg(e.message)}}
-}
-pick('pick','media',file=>{
- const t=track(),r=rank
- movies.set(rank,file);showMovie();sync()
- detect(file).then(a=>{
-  if(a&&!busy&&movies.get(r)===file&&tracks[r-1]===t&&!t.manualRatio&&t.ratio!==a){
-   t.ratio=a;dirty=true;if(rank===r){$('ratio').value=a;hint();draw()}
-  }
- })
-})
-$('multi').onclick=()=>$('movies').click()
-$('movies').onchange=()=>{
- const group=new Map(),dupes=new Set()
- let skipped=0
- for(const f of $('movies').files){
-  const m=/^b(\d+)(?!\d)/i.exec(f.name)
-  if(!m||+m[1]<1||+m[1]>50||!(/\.(mp4|m4v|mov|mkv|webm|avi)$/i.test(f.name))){skipped++;continue}
-  const r=Number(m[1])
-  if(group.has(r))dupes.add(r)
-  group.set(r,f)
- }
- $('movies').value=''
- for(const r of dupes)group.delete(r)
- if([...group.keys()].some(r=>movies.has(r))&&!confirm('有重复排名，是否替换已经配好的视频？取消会放弃本次导入。'))return
- for(const [r,f] of group)movies.set(r,f)
- showMovie();sync()
- if(group.size)applyRatios(true).then(()=>{if(dupes.size||skipped)$('status').textContent+=' '+matchInfo})
- const matchInfo='已匹配 '+group.size+' 首。'+(skipped?'跳过 '+skipped+' 个无效文件。':'')+(dupes.size?'同批重号已跳过，请单独选择 B'+[...dupes].join('、B')+'。':'')+'蓝色底边表示已匹配。'
- $('status').textContent=matchInfo
-}
-video.onloadeddata=video.onseeked=()=>{if(!busy)draw()}
-video.onerror=()=>{if(!video.hidden){clearMovie();msg('浏览器无法播放，请换用 H.264 MP4。');draw()}}
-video.onplay=()=>{$('play').textContent='Ⅱ 暂停';const frame=()=>{if(!video.paused&&!busy){updatePlayer();if(stopAt!==null&&video.currentTime>=stopAt){video.pause();draw();return}draw();requestAnimationFrame(frame)}};frame()}
-$('remove').onclick=()=>{movies.delete(rank);showMovie();sync()}
-async function decode(url){let img=new Image;img.src=url;await img.decode();return img}
-async function importBoard(file){
- if(busy)return
- if(file.size>32000000||!/^image\/(jpeg|png|webp)$/.test(file.type))throw Error('请选择 32 MB 以内的 JPG、PNG 或 WebP 分表原图。')
- const url=URL.createObjectURL(file);let im
- try{im=await decode(url)}finally{URL.revokeObjectURL(url)}
- const w=im.width,h=im.height
- if(Math.abs(w/h-1920/1750)>.004||w<960)throw Error('请使用完整的 5 × 10 横版分表。暂不支持长图、旧版 B30 或裁剪图。')
- if((dirty||atlas)&&!confirm('导入新表会清空当前署名、点评和设置。已保存的文件不受影响，继续吗？'))return
- const a=document.createElement('canvas');a.width=1700;a.height=1000;const ctx=a.getContext('2d')
- for(let i=0;i<50;i++){
-  const col=i%5,row=Math.floor(i/5)
-  ctx.drawImage(im,(37+col*376.5)*w/1920,(440+row*125)*h/1750,340*w/1920,100*h/1750,col*340,row*100,340,100)
- }
- studio();resetDownload();movies.clear();showMovie();atlas=a;tracks=Array.from({length:50},clean);$('player').value='';dirty=true;go(50)
- $('format').textContent=w+' × '+h;$('status').textContent=''
-}
-pick('import','board',importBoard)
-window.ondragover=e=>e.preventDefault()
-window.ondrop=async e=>{e.preventDefault();if(e.dataTransfer.files.length)try{await importBoard(e.dataTransfer.files[0])}catch(err){msg(err.message)}}
-function resetDownload(){
- const a=$('retry')
- if(!a.hidden){URL.revokeObjectURL(a.href);a.removeAttribute('href');a.hidden=true}
-}
-function download(blob,name){
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
-}
-$('save').onclick=()=>{
- const json=JSON.stringify({format:'b50-overlay-v1',player:$('player').value,rank,pg,tracks,cards:atlas?.toDataURL()||null})
- download(new Blob([json],{type:'application/json'}),'B50-叠图工程.json');dirty=false;msg('工程已导出，含成绩卡和文字，不含视频。')
-}
-pick('load','project',async f=>{
- if(f.size>25000000)throw Error('工程文件过大')
- const data=JSON.parse((await f.text()).replace(/^\uFEFF/,''))
- const legacy=Array.isArray(data.songs)&&data.songs.length===50&&data.version===1
- if(legacy&&!atlas)throw Error('旧版逐曲工程不含成绩图，请先导入对应分表图。')
- const list=legacy?data.songs:data.tracks
- if((!legacy&&data.format!=='b50-overlay-v1')||!Array.isArray(list)||list.length!==50)throw Error('请选择工坊 JSON 或旧版逐曲工程。')
- const fresh=list.map((a,i)=>{
-  if(!Array.isArray(a.pages)||a.pages.length<1||a.pages.length>20||(legacy&&a.rank!==i+1))throw Error('第 '+(i+1)+' 首的页数或排名有误')
-  const item=clean()
-  if(Number.isInteger(a.rating)&&a.rating>=0&&a.rating<=5)item.rating=a.rating
-  if(['16:9','4:3'].includes(a.ratio))item.ratio=a.ratio
-  if(a.manualRatio===true)item.manualRatio=true
-  if(Number.isInteger(a.theme)&&a.theme>=-1&&a.theme<=4)item.theme=a.theme
-  if(typeof a.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(a.date))item.date=a.date
-  item.pages=a.pages.map(p=>{if(typeof p.text!=='string'||p.text.length>3000)throw Error('文案字段有误');let q={text:p.text};for(const k of ['start','end'])if(Number.isFinite(p[k])&&p[k]>=0)q[k]=p[k];return q})
-  return item
- })
- let a=legacy?atlas:null
- if(!legacy&&data.cards){
-  if(typeof data.cards!=='string'||!data.cards.startsWith('data:image/png;base64,'))throw Error('工程成绩卡无效')
-  const im=await decode(data.cards);if(im.width!==1700||im.height!==1000)throw Error('成绩卡尺寸不匹配')
-  a=document.createElement('canvas');a.width=1700;a.height=1000;a.getContext('2d').drawImage(im,0,0)
- }
- if((legacy||dirty)&&!confirm(legacy?'按 B1 到 B50 的排名导入旧版锐评和星级，会替换现有文案。请确认分表顺序一致。':'放弃当前未保存的内容并打开工程？'))return
- studio();resetDownload();if(!legacy)movies.clear()
- clearMovie();tracks=fresh;atlas=a
- if(!legacy)$('player').value=String(data.player||'').slice(0,28)
- const r=Number.isInteger(data.rank)&&data.rank>=1&&data.rank<=50?data.rank:50
- dirty=legacy;rank=r;pg=Number.isInteger(data.pg)&&tracks[r-1].pages[data.pg]?data.pg:0;showMovie();sync()
- $('format').textContent='';$('status').textContent=legacy?'已按排名导入旧版文字与星级。请检查长文案是否需要分页。':'工程已打开。'
-})
-window.onbeforeunload=e=>{if(dirty||busy){e.preventDefault();e.returnValue=''}}
-
-// Encode each page immediately and yield between pages, independent of browser idle time.
-function encodePage(c){
- const url=c.toDataURL('image/png')
- if(!url.startsWith('data:image/png;base64,'))throw Error('PNG 编码失败')
- const base=url.slice(url.indexOf(',')+1)
- if(Uint8Array.fromBase64)return Uint8Array.fromBase64(base)
- const raw=atob(base),bytes=new Uint8Array(raw.length)
- for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
- return bytes
-}
-function fileName(r,p){return pad(51-r)+'-B'+pad(r)+'-P'+pad(p+1)+'.png'}
-function render(r,p){
- const preview=g
- try{
-  g=output.getContext('2d',{willReadFrequently:true})
-  if(draw(r,p,false)>11)throw Error('B'+r+' 第 '+(p+1)+' 页超过 11 行，请先分页。')
-  return output
- }finally{g=preview}
-}
-$('one').onclick=async()=>{
- $('exports').close()
- try{let out=render(rank,pg);draw();download(new Blob([encodePage(out)],{type:'image/png'}),fileName(rank,pg))}
- catch(e){draw();msg(e.message)}
-}
-// ZIP store mode, UTF-8 file names. PNG bytes are already compressed.
-const enc=new TextEncoder(),crcTable=Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);return n>>>0})
-function packer(){
- const parts=[],catalog=[];let offset=0
- function block(size,values){
-  const bytes=new Uint8Array(size),view=new DataView(bytes.buffer)
-  for(const [at,value,width] of values)view[width===4?'setUint32':'setUint16'](at,value,true)
-  return bytes
- }
- return {add(name,data){
-  const id=enc.encode(name),len=data.length;let crc=-1
-  for(const n of data)crc=crcTable[(crc^n)&255]^(crc>>>8)
-  crc=(crc^-1)>>>0
-  const header=block(30,[[0,0x04034b50,4],[4,20],[6,2048],[12,33],[14,crc,4],[18,len,4],[22,len,4],[26,id.length]])
-  const entry=block(46,[[0,0x02014b50,4],[4,20],[42,offset,4]])
-  entry.set(header.subarray(4),6)
-  parts.push(header,id,data);catalog.push(entry,id);offset+=30+id.length+len
- },finish(){
-  const count=catalog.length/2,size=catalog.reduce((s,d)=>s+d.length,0)
-  return new Blob([...parts,...catalog,block(22,[[0,0x06054b50,4],[8,count],[10,count],[12,size,4],[16,offset,4]])],{type:'application/zip'})
- }}
-}
-$('cancel').onclick=()=>abort=true
-$('job').oncancel=e=>{e.preventDefault();abort=true}
-function detect(file){
- return new Promise(resolve=>{
-  const el=document.createElement('video'),url=URL.createObjectURL(file)
-  const finish=result=>{
-   clearTimeout(timeout);el.onloadedmetadata=el.onerror=null
-   el.removeAttribute('src');el.load();URL.revokeObjectURL(url);resolve(result)
-  }
-  const timeout=setTimeout(()=>finish(''),2500)
-  el.onloadedmetadata=()=>finish(aspect(el));el.onerror=()=>finish('')
-  el.preload='metadata';el.muted=true;el.src=url
- })
-}
-$('fit').onclick=()=>applyRatios()
-async function applyRatios(auto=false){
- if(!movies.size||busy||(!auto&&!confirm('按已匹配视频的原始宽高比更新画幅？会覆盖对应曲目的手动设置，无法识别的保留原样。')))return
- busy=true;abort=false;video.pause()
- const job=$('job'),title=job.querySelector('h2'),old=title.textContent
- title.textContent='读取视频画幅'
- $('progress').max=movies.size;$('progress').value=0;job.showModal()
- const found=[],unknown=[]
- try{
-  for(const [r,f] of movies){
-   $('jobInfo').textContent='B'+r+'　·　'+(1+found.length+unknown.length)+' / '+movies.size
-   const ratio=await detect(f)
-   if(abort)throw Error('已取消，画幅未更改。')
-   if(ratio)found.push([r,ratio]);else unknown.push('B'+r)
-   $('progress').value++
-  }
-  let kept=0
-  for(const [r,a] of found){
-   const t=tracks[r-1]
-   if(auto&&t.manualRatio){if(t.ratio!==a)kept++;continue}
-   if(t.manualRatio||t.ratio!==a){delete t.manualRatio;t.ratio=a;dirty=true}
-  }
-  const wide=found.filter(([r])=>tracks[r-1].ratio==='16:9').length
-  $('status').textContent='画幅已核对，4:3 共 '+(found.length-wide)+' 首，16:9 共 '+wide+' 首。'+(kept?'保留 '+kept+' 首手动画幅。':'')+(unknown.length?'请手动检查 '+unknown.join('、'):'')
- }catch(e){msg(e.message)}
- finally{busy=false;job.close();title.textContent=old;hint();sync()}
-}
-$('batch').onclick=async()=>{
- $('exports').close()
- video.pause();busy=true;abort=false
- const zip=packer(),total=tracks.reduce((a,t)=>a+t.pages.length,0)
- let done=0,csv='\uFEFF序号,排名,页码,叠图,画幅,宽,高,中心X,中心Y,原片起点秒,原片终点秒\r\n'
- $('progress').max=total;$('progress').value=0;$('job').showModal()
- try{
-  for(let r=50;r>0;r--)for(let i=0;i<tracks[r-1].pages.length;i++){
-   const row=tracks[r-1],p=row.pages[i],name=fileName(r,i)
-   if(abort)throw Error('已取消打包')
-   if((p.start==null)!==(p.end==null)||p.start>=p.end){go(r,i);throw Error('B'+r+' 第 '+(i+1)+' 页请填写完整起止时间或同时留空')}
-   $('jobInfo').textContent='B'+r+'　·　第 '+(done+1)+' / '+total+' 张'
-   let out
-   try{out=render(r,i)}catch(e){go(r,i);throw e}
-   const bytes=encodePage(out)
-   zip.add(name,bytes)
-   csv+=[++done,'B'+r,i+1,name,row.ratio,1120,row.ratio==='4:3'?840:630,620,560,p.start??'',p.end??''].join(',')+'\r\n'
-   $('progress').value=done
-   await new Promise(resolve=>setTimeout(resolve,0))
-  }
-  if(abort)throw Error('已取消打包')
-  zip.add('剪辑清单.csv',enc.encode(csv))
-  const retry=$('retry')
-  if(!retry.hidden)URL.revokeObjectURL(retry.href)
-  retry.href=URL.createObjectURL(zip.finish());retry.download='B50-透明叠图-'+done+'页.zip'
-  retry.hidden=false
-  $('status').textContent='已打包 '+done+' 张透明叠图和剪辑清单。重新下载请点「导出」。'
- }catch(e){$('status').textContent=e.message;msg(e.message)}
- finally{busy=false;$('job').close();sync()}
- if(done===total&&!abort&&!$('retry').hidden&&$('status').textContent.startsWith('已打包')){ $('retry').click();msg('ZIP 已导出，可在「导出」中重新下载。') }
-}
-
-function studio(){
- document.body.classList.remove('home')
- window.scrollTo(0,0)
-}
-$('demo').onclick=()=>{studio();sync()}
-$('openAgain').onclick=()=>$('load').click()
-$('change').onclick=()=>$('import').click()
-$('helpBtn').onclick=()=>$('help').showModal()
-$('dropVideo').onclick=()=>$('pick').click()
-$('choose').onclick=()=>{
- const nav=$('songs')
- if(matchMedia('(max-width:900px)').matches){
-  nav.classList.toggle('expanded')
-  if(!nav.classList.contains('expanded'))return
- }
- nav.scrollIntoView({block:'nearest',behavior:'smooth'})
-}
-function positioned(p){return p.start!=null&&p.end!=null&&p.start<p.end}
-let currentOnly=false
-function pagePlan(single){
- const list=[]
- for(let r=50;r>=1;r--){
-  const t=tracks[r-1]
-  for(const [j,p] of t.pages.entries()){
-   if(single?(r!==rank||j!==pg):(p.start==null&&p.end==null))continue
-   list.push({r,j,p,file:movies.get(r),n:Math.round(p.end*60)-Math.round(p.start*60),h:t.ratio==='4:3'?840:630})
-  }
- }
- return list
-}
-function clockText(seconds){
- const v=Math.round(seconds*100)/100
- return (v>=60?Math.floor(v/60)+' 分 ':'')+Number((v%60).toFixed(2))+' 秒'
-}
-function jumpTo(x,el){
- $('exports').close();go(x.r,x.j)
- if(el==='pick')$('pick').click()
- else if(el==='multi')$('multi').click()
- else {$(el).focus();$(el).scrollIntoView({block:'nearest'})}
-}
-function planUI(single=false){
- currentOnly=single
- $('thisClip').textContent='当前页 · B'+rank+(track().pages.length>1?' 第'+(pg+1)+'页':'')
- $('thisClip').setAttribute('aria-pressed',String(single))
- $('allClips').setAttribute('aria-pressed',String(!single))
- const list=pagePlan(single),btn=$('makeMovie'),note=$('expNote')
- function prompt(title,label,action,caption=''){
-  $('scope').textContent=title;btn.textContent=label;btn.onclick=action;note.textContent=caption;note.hidden=!caption
- }
- const first=list[0]||{r:rank,j:pg,file:movies.get(rank),p:track().pages[pg]}
- const missing=list.filter(x=>!x.file)
- const ids=new Set(missing.map(x=>x.r))
- if(!first.file&&!list.length||missing.length){
-  const x=missing[0]||first
-  if(ids.size>1)return prompt(ids.size+' 首歌还没配视频','批量选择谱面视频',()=>jumpTo(x,'multi'),'文件名以排名开头，如 B50-曲名.mp4。')
-  return prompt(positioned(x.p)?'这段还缺原视频。':'还没有可导出的片段。','选择 B'+x.r+' 的视频',()=>jumpTo(x,'pick'))
- }
- const bad=list.find(x=>!positioned(x.p)||x.n<6||x.n>108000)
- if(!list.length||bad){
-  const x=bad||first,empty=x.p.start==null&&x.p.end==null
-  const label=empty?'拖动播放条，设好起点和终点。':!positioned(x.p)?'请检查片段的起点和终点。':'每段时长应在 0.1 秒到 30 分钟之间。'
-  return prompt(label,'去截取 B'+x.r+' 的片段',()=>jumpTo(x,x.p.start==null?'seek':'clipOut'))
- }
- if(single&&over)return prompt('当前页的点评太长了。','去修改点评',()=>jumpTo(first,'review'))
- const total=list.reduce((a,x)=>a+x.n,0),count=new Set(list.map(x=>x.r)).size
- const title=single?clockText(total/60):count+' 首歌 · '+list.length+' 个片段 · '+clockText(total/60)
- if(!window.VideoEncoder||!window.AudioEncoder||!window.VideoDecoder||!window.AudioDecoder||typeof Mediabunny==='undefined')
-  return prompt('浏览器不支持直接导出，请用桌面版 Chrome 或 Edge。','查看备用合成方法',()=>$('more').click())
- prompt(title,'导出 MP4',()=>makeMP4(list,total),'1080p · 60 帧 · 保留原声'+(!single&&list.length<tracks.reduce((n,t)=>n+t.pages.length,0)?' · 仅导出已选段':''))
-}
-$('export').onclick=()=>{
- video.pause()
- $('otherExports').open=false
- $('rangeTabs').hidden=!pagePlan(false).length
- planUI(false)
- $('exports').showModal()
-}
-$('thisClip').onclick=()=>planUI(true)
-$('allClips').onclick=()=>planUI(false)
-// Offline MP4. Preserve clip boundaries at 60 fps and 800 stereo samples per frame.
-const FPS=60,SR=48000
-function checkStop(){if(abort)throw new DOMException('已取消导出','AbortError')}
-function joins(a,b){return a&&b&&a.file===b.file&&Math.abs(a.p.end-b.p.start)<.001}
-async function* soundBlocks(M,audio,x,fadeIn,fadeOut){
- const start=x.p.start,frames=x.n
- const source=audio?new M.AudioBufferSink(audio).buffers(start,start+frames/FPS):null
- let item=null
- try{
-  for(let k=0;k<frames;k+=120){
-   checkStop()
-   const length=Math.min(120,frames-k)*800,from=start+k/FPS,until=from+length/SR
-   const ctx=source?new OfflineAudioContext(2,length,SR):null
-   if(ctx){
-    for(;;){
-     if(!item)item=await source.next()
-     if(item.done||item.value.timestamp>=until)break
-     const {buffer,timestamp:t}=item.value,end=t+buffer.duration
-     if(end>from){
-      const node=ctx.createBufferSource()
-      node.buffer=buffer;node.connect(ctx.destination)
-      node.start(Math.max(0,t-from),Math.max(0,from-t))
-     }
-     if(end>until)break
-     item=null
-    }
-   }
-   const data=ctx?await ctx.startRendering():new AudioBuffer({numberOfChannels:2,length,sampleRate:SR})
-   const edge=Math.min(3360,Math.floor(frames*800/3))
-   for(let c=0;c<2;c++){
-    const pcm=data.getChannelData(c)
-    if(!k&&fadeIn)for(let i=0;i<edge;i++)pcm[i]*=i/edge
-    if(fadeOut&&k*800+length>frames*800-edge){
-     for(let i=0;i<Math.min(edge,length);i++)pcm[length-1-i]*=Math.min(1,(frames*800-(k*800+length)+i)/edge)
-    }
-   }
-   yield data
-  }
- }finally{await source?.return()}
-}
-async function makeMP4(list,total){
- const M=Mediabunny,name=(currentOnly?'B'+rank+'-第'+(pg+1)+'页':'B50-逐曲分析')+'.mp4'
- let writer=null,outputFile=null,active=null,input=null,step='开始导出',disk=null
- const job=$('job'),title=job.querySelector('h2'),old=title.textContent
- const progress=$('progress'),info=$('jobInfo')
- busy=true;abort=false
- try{
-  if(window.showSaveFilePicker){
-   try{disk=await window.showSaveFilePicker({suggestedName:name,types:[{description:'MP4 视频',accept:{'video/mp4':['.mp4']}}]})}
-   catch(e){if(e.name!=='SecurityError'||total>60*180)throw e}
-  }else if(total>60*180)throw Error('长视频请用桌面版 Chrome 或 Edge 保存。')
-  $('exports').close()
-  title.textContent='正在导出 MP4';info.textContent='检查选段…';progress.max=total;progress.value=0;job.showModal()
-  if(!await M.canEncodeVideo('avc',{width:1920,height:1080,bitrate:10000000})||!await M.canEncodeAudio('aac',{numberOfChannels:2,sampleRate:SR,bitrate:192000}))
-   throw Error('本机浏览器缺少 H.264 或 AAC 编码器。')
-  const checked=new Map()
-  for(const x of list){
-   checkStop();active=x
-   step='检查视频'
-   render(x.r,x.j)
-   if(!checked.has(x.file)){
-    info.textContent='检查 B'+x.r+' 的视频…'
-    input=new M.Input({formats:M.ALL_FORMATS,source:new M.BlobSource(x.file)})
-    const v=await input.getPrimaryVideoTrack(),a=await input.getPrimaryAudioTrack()
-    if(!v||!await v.canDecode()||a&&!await a.canDecode())throw Error('请换用能播放的 H.264 / AAC 视频。')
-    checked.set(x.file,await v.computeDuration())
-    input.dispose();input=null
-   }
-   if(x.p.end>checked.get(x.file)+.03)throw Error('终点超过原视频长度，请缩短选段。')
-  }
-  checkStop();active=null;step='创建文件'
-  if(disk)writer=await disk.createWritable()
-  const target=writer?new M.StreamTarget(new WritableStream({write:chunk=>writer.write(chunk)}),{chunked:true,chunkSize:2**21}):new M.BufferTarget()
-  outputFile=new M.Output({format:new M.Mp4OutputFormat({fastStart:false}),target})
-  const screen=document.createElement('canvas')
-  screen.width=1920;screen.height=1080
-  const ctx=screen.getContext('2d',{alpha:false})
-  const pictures=new M.CanvasSource(screen,{codec:'avc',bitrate:10000000,keyFrameInterval:2})
-  const sound=new M.AudioBufferSource({codec:'aac',bitrate:192000})
-  outputFile.addVideoTrack(pictures,{frameRate:FPS});outputFile.addAudioTrack(sound)
-  await outputFile.start()
-  let frames=0,last=0
-  for(const [index,x] of list.entries()){
-   checkStop();active=x;step='合成视频'
-   const desc='B'+x.r+'　·　第 '+(index+1)+' / '+list.length+' 段'
-   info.textContent=desc
-   input=new M.Input({formats:M.ALL_FORMATS,source:new M.BlobSource(x.file)})
-   const v=await input.getPrimaryVideoTrack(),a=await input.getPrimaryAudioTrack()
-   const sink=new M.VideoSampleSink(v)
-   function* times(){for(let f=0;f<x.n;f++)yield Math.min(x.p.start+f/FPS,checked.get(x.file)-.0001)}
-   const audio=soundBlocks(M,a,x,!joins(list[index-1],x),!joins(x,list[index+1]))
-   const y=560-x.h/2
-   ctx.fillStyle='black';ctx.fillRect(0,0,1920,1080)
-   ctx.drawImage(render(x.r,x.j),0,0)
-   ctx.save();ctx.beginPath();ctx.rect(60,y,1120,x.h);ctx.clip()
-   let f=0,seen=false
-   try{
-    for await(const sample of sink.samplesAtTimestamps(times())){
-     try{
-      checkStop()
-      if(sample){
-       const w=sample.displayWidth,h=sample.displayHeight,z=Math.min(1120/w,x.h/h)
-       sample.draw(ctx,620-w*z/2,560-h*z/2,w*z,h*z)
-       seen=true
-      }else if(!seen)throw Error('起点没有视频画面，请稍微后移。')
-     }finally{sample?.close()}
-     if(f%120===0){
-      step='合成声音'
-      await sound.add((await audio.next()).value)
-      step='合成视频'
-     }
-     await pictures.add(frames/FPS,1/FPS,{keyFrame:f===0})
-     f++;frames++
-     if(performance.now()-last>120){
-      progress.value=frames;info.textContent=desc+'　·　'+Math.floor(frames/total*100)+'%'
-      await new Promise(r=>setTimeout(r,0));last=performance.now()
-     }
-    }
-   }finally{await audio.return();ctx.restore()}
-   if(f!==x.n)throw Error('原视频帧数不足，请检查选段。')
-   input.dispose();input=null
-  }
-  active=null;checkStop();step='保存文件';info.textContent='正在写入文件…'
-  progress.value=total
-  pictures.close();sound.close();await outputFile.finalize()
-  checkStop()
-  if(writer){await writer.close();writer=null}
-  else download(new Blob([target.buffer],{type:'video/mp4'}),name)
-  const result='已导出 '+(disk?.name||name)+'　·　'+clockText(total/FPS)
-  $('status').textContent=result;msg(result)
- }catch(e){
-  if(writer)await writer.abort().catch(()=>{})
-  if(outputFile?.state==='started')await outputFile.cancel().catch(()=>{})
-  if(abort||e.name==='AbortError'){if(abort){$('status').textContent='已取消导出。';msg('已取消导出。')}return}
-  console.error(step,e)
-  const error=(active?'B'+active.r+' 第 '+(active.j+1)+' 页 · ':'')+(e.name==='Error'&&/[一-龥]/.test(e.message)?e.message:step+'失败，请检查素材或选择其他保存位置。')
-  if(active)go(active.r,active.j)
-  $('rangeTabs').hidden=true
-  $('status').textContent=error
-  if(job.open)job.close()
-  if(!$('exports').open)$('exports').showModal()
-  $('scope').textContent=error
-  $('makeMovie').textContent='返回编辑'
-  $('makeMovie').onclick=()=>$('exports').close()
-  $('expNote').hidden=false;$('expNote').textContent='也可在「使用帮助」中查看备用合成方法。'
- }finally{
-  input?.dispose()
-  busy=false;if(job.open)job.close();title.textContent=old;sync()
- }
-}
-$('more').onclick=()=>{
- $('exports').close()
- for(const d of $('help').querySelectorAll('details'))d.open=d.id==='mp4'
- $('help').showModal()
-}
-for(const d of [$('help'),$('exports')])d.addEventListener('click',e=>{
- if(e.target!==d)return
- const box=d.getBoundingClientRect()
- if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)d.close()
-})
-
-showMovie();sync()
-$('example').getContext('2d').drawImage(C,0,0)
-</script><!-- Mediabunny 1.66.8. Source and bundled code: https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz
-<!-- MPL -->-->
-<script id="mediaLibrary">/* MEDIABUNNY */</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>B50 模板工坊 · 逐曲叠图</title>
+  <link rel="stylesheet" href="style.css" />
+  <body class="home">
+    <header>
+      <div class="logo"><b>◇ B50</b> 模板工坊</div>
+      <span class="sp"></span>
+      <button id="helpBtn" class="plain">使用帮助</button>
+      <button id="change" class="editOnly plain">换分表</button
+      ><button class="editOnly" id="openAgain">打开工程</button>
+      <button id="save" class="editOnly" title="下载可继续编辑的 JSON 文件">保存工程</button
+      ><button id="export" class="editOnly main">导出</button>
+      <input type="file" accept="image/png,image/jpeg,image/webp" id="board" hidden /><input
+        type="file"
+        accept=".json"
+        id="project"
+        hidden
+      />
+    </header>
+    <div id="welcome">
+      <div class="intro">
+        <span class="eyebrow">ARCAEA　 /　 B50</span>
+        <h1>制作你的<br />逐曲分析视频</h1>
+        <p>导入分表，选一段谱面，写下你的打法。</p>
+        <button class="main" id="import">＋　导入分表图</button>
+        <small>也可以拖入 Yurisaki 的 5 列 × 10 行完整原图</small>
+        <div class="row">
+          <button id="load" class="plain">打开已存工程</button><i></i
+          ><button id="demo" class="plain">先试用示例 →</button>
+        </div>
+      </div>
+      <div class="sample">
+        <canvas id="example" width="1920" height="1080" aria-label="逐曲视频示例"></canvas>
+        <div class="row">
+          <span>成片布局示例</span><span class="sp"></span><span>1920 × 1080</span>
+        </div>
+      </div>
+    </div>
+    <main class="editOnly">
+      <section>
+        <div class="row songbar">
+          <strong id="slot">B50</strong><span id="mode">示例</span><span id="format" hidden></span>
+          <button class="plain" id="choose">全部曲目 ▾</button>
+          <div class="sp"></div>
+          <button class="slim" id="prev">‹ 上一首</button
+          ><button class="slim" id="next">下一首 ›</button>
+        </div>
+        <div id="stage">
+          <canvas id="preview" width="1920" height="1080"></canvas>
+          <button id="dropVideo">＋ 选择谱面视频</button>
+        </div>
+        <video id="clip" hidden playsinline></video>
+        <div class="row" id="playerBar" hidden>
+          <button class="slim" id="play">▶ 播放</button><span id="now">00:00.00</span>
+          <input
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            value="0"
+            id="seek"
+            aria-label="拖动选择播放位置"
+          /><span id="length">00:00</span> <button class="plain slim" id="mute">静音</button>
+        </div>
+        <div class="row strip">
+          <span id="movieInfo" class="sub"></span>
+          <div class="sp"></div>
+          <button class="slim plain" id="remove" hidden>移除</button>
+        </div>
+        <div class="card" id="songs">
+          <div class="row">
+            <h2>切换曲目</h2>
+            <small id="count"></small>
+            <div class="sp"></div>
+            <small class="mint">● 有点评</small><small style="color: #82d3ec">━ 有视频</small>
+          </div>
+          <div id="nav"></div>
+        </div>
+      </section>
+      <aside>
+        <div class="card panel">
+          <div class="row">
+            <h2><b>1</b>选视频</h2>
+            <span class="sp"></span
+            ><button class="slim plain" id="multi" title="多选文件，文件名用 B50、B49 等排名开头">
+              批量匹配
+            </button>
+          </div>
+          <button id="pick">选择本曲视频</button>
+          <input id="movies" type="file" multiple accept="video/*" hidden /><input
+            type="file"
+            accept="video/*"
+            id="media"
+            hidden
+          />
+          <hr />
+          <div class="row">
+            <h2><b>2</b>截取片段</h2>
+            <span class="sp"></span><button class="slim" id="audition" disabled>▶ 试看</button>
+          </div>
+          <div class="bounds">
+            <button class="slim" id="markIn" disabled>设为起点</button
+            ><input
+              id="clipIn"
+              type="number"
+              placeholder="起点（秒）"
+              aria-label="起点秒"
+              step=".001"
+              min="0"
+            />
+            <button class="slim" id="markOut" disabled>设为终点</button
+            ><input
+              id="clipOut"
+              type="number"
+              placeholder="终点（秒）"
+              aria-label="终点秒"
+              step=".001"
+              min="0"
+            />
+          </div>
+          <small id="span"></small>
+          <hr />
+          <div class="row">
+            <h2><b>3</b>写点评</h2>
+            <div class="sp"></div>
+            <button class="slim" id="add">＋ 加一页</button>
+          </div>
+          <div class="row" id="pages" hidden>
+            <button class="slim" id="back">‹</button><small id="page"></small
+            ><button class="slim" id="forward">›</button><span class="sp"></span
+            ><button class="slim plain" id="del">删页</button>
+          </div>
+          <textarea
+            id="review"
+            rows="4"
+            maxlength="1800"
+            placeholder="这段难在哪？你是怎么打的？"
+          ></textarea>
+          <div id="hint"></div>
+          <div class="row">
+            <small>推荐程度</small>
+            <div id="stars"></div>
+          </div>
+          <hr />
+          <details id="extras">
+            <summary>署名、日期与画面设置</summary>
+            <label>全片署名<input id="player" maxlength="28" placeholder="可留空" /></label
+            ><label>本曲达成日期<input type="date" id="date" /></label>
+            <div class="fit">
+              <label
+                >谱面画幅<select id="ratio">
+                  <option>4:3</option>
+                  <option>16:9</option>
+                </select></label
+              ><label
+                >章节配色<select id="theme">
+                  <option value="-1">跟随排名</option>
+                  <option value="0">雾青</option>
+                  <option value="1">冰蓝</option>
+                  <option value="2">暮樱</option>
+                  <option value="3">绯红</option>
+                  <option value="4">深空</option>
+                </select></label
+              >
+            </div>
+            <button id="fit" class="slim" disabled>按视频重设所有画幅</button>
+          </details>
+        </div>
+        <div class="sub" id="status" role="status"></div>
+      </aside>
+    </main>
+    <dialog id="exports" aria-labelledby="expTitle">
+      <form method="dialog" class="row">
+        <h2 id="expTitle">导出视频</h2>
+        <span class="sp"></span><button class="slim plain" aria-label="关闭">✕</button>
+      </form>
+      <div id="rangeTabs" class="row">
+        <button id="allClips" aria-pressed="true">全部已选片段</button
+        ><button id="thisClip" aria-pressed="false">仅当前页</button>
+      </div>
+      <p id="scope"></p>
+      <button class="out main" id="makeMovie"></button>
+      <small id="expNote"></small>
+      <details id="otherExports">
+        <summary>在剪映或 PR 里自己剪</summary>
+        <div class="row">
+          <button id="one">当前页图片 · PNG</button><button id="batch">全部图片 · ZIP</button>
+        </div>
+        <small>把透明图片放在谱面视频上方。ZIP 还包含剪辑清单。</small>
+        <a id="retry" hidden>重新下载上次的 ZIP</a>
+        <small id="geom" hidden></small>
+        <button id="more" class="plain">使用备用合成器 →</button>
+      </details>
+    </dialog>
+    <dialog id="help">
+      <form method="dialog" class="row">
+        <h2>使用帮助</h2>
+        <span class="sp"></span><button class="slim plain">关闭 ×</button>
+      </form>
+      <details>
+        <summary>什么样的分表能用？</summary>
+        <p>
+          请用 Yurisaki 的 5 列 10 行完整原图，如 1920 × 1750 或 1280 × 1167。支持 JPG、PNG 和
+          WebP，宽度至少 960 像素，文件不超过 32 MB。
+        </p>
+        <p>工坊直接裁出 50 张成绩卡。请检查首尾是否切边。暂不支持 B30、裁剪图或其他排版。</p>
+      </details>
+      <details>
+        <summary>怎么配视频、选段和翻页？</summary>
+        <p>
+          选一首试看，或把多首视频放在同一文件夹，按排名取名如
+          B50-曲名.mp4、B49-曲名.mp4，点「批量匹配」多选。每个排名只留一个文件。浏览器无法播放时建议用
+          H.264 MP4。
+        </p>
+        <p>
+          拖动播放条，分别点「设为起点」和「设为终点」，也能直接填秒数。点「＋
+          加一页」继续写。相邻两页首尾时间相同就会连续播放。每首最多 20 页。
+        </p>
+      </details>
+      <details>
+        <summary>如何保存，下次接着做？</summary>
+        <p>
+          点「保存工程」下载
+          JSON。下次打开这个文件，再选一次视频。工程包含成绩卡、点评和时间，不含原视频。换表前记得保存。
+        </p>
+        <p>导入旧版逐曲工程时，先载入对应分表，再按排名导入旧 JSON。请确认两份排名一致。</p>
+      </details>
+      <details>
+        <summary>怎么导出视频？</summary>
+        <p>
+          选好视频和起止时间，点右上角「导出」→「导出 MP4」。默认把已选片段按 B50 到 B1
+          合成一条视频。选「当前页」可只导出一段。
+        </p>
+        <p>建议用桌面版 Chrome 或 Edge。合成时不要关掉页面。打开旧工程后，请重新选择本机视频。</p>
+      </details>
+      <details id="mp4">
+        <summary>浏览器无法导出时，怎么用备用合成器？</summary>
+        <p>
+          ① 安装带 Tk 的 Python 3.9 或以上版本，准备带 libx264 和 AAC 的 FFmpeg，把 ffmpeg.exe
+          放在合成器旁边或启动后手动选择。
+        </p>
+        <p>
+          ② 点「导出」→「在剪映或 PR 里自己剪」→「全部图片」。把视频放在同一个文件夹，按
+          B50-曲名.mp4 这样命名，每个排名一个文件。
+        </p>
+        <p>
+          ③ 双击「启动视频合成器.cmd」，选择下载的 ZIP
+          原包、视频目录和输出目录。先试合成前两页，确认后再合成全部。
+        </p>
+        <p>
+          只合成填了起止时间的页面，每段 0.1 秒至 30 分钟。输出 1080p 60
+          fps，保留谱面原声。只含逐曲部分。请自备可使用的素材。
+        </p>
+      </details>
+      <details>
+        <summary>如何放进 PR 或剪映？</summary>
+        <p>
+          解压导出的 ZIP，按剪辑清单把谱面放下层，透明 PNG 原尺寸放上层。画布设为 1920 ×
+          1080。谱面中心为 (620, 560)，4:3 窗口为 1120 × 840，16:9 为 1120 × 630。
+        </p>
+        <p>只改一页可单独导出 PNG，替换对应叠图。ZIP 里有图片和清单，不含 PR 工程。</p>
+      </details>
+    </dialog>
+    <div id="toast" hidden></div>
+    <dialog id="job">
+      <h2>打包透明叠图</h2>
+      <p id="jobInfo"></p>
+      <progress id="progress"></progress><button id="cancel">取消</button>
+    </dialog>
+    <script src="../vendor/mediabunny.min.js"></script>
+    <script src="core/boards.js"></script>
+    <script src="core/matching.js"></script>
+    <script src="core/timeline.js"></script>
+    <script src="state.js"></script>
+    <script src="stage.js"></script>
+    <script src="editor.js"></script>
+    <script src="media.js"></script>
+    <script src="project.js"></script>
+    <script src="export/images.js"></script>
+    <script src="export/movie.js"></script>
+    <script src="export/dialog.js"></script>
+    <script src="main.js"></script>
+  </body>
+</html>

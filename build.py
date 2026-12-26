@@ -25,10 +25,33 @@ def windows(text):
 
 
 def editor():
-    template = (ROOT / 'src/index.html').read_text('utf-8')
-    template = template.replace('<!-- MPL -->', vendor('MPL-2.0.txt'))
-    template = template.replace('/* MEDIABUNNY */', vendor('mediabunny.min.js'))
-    return windows(template)
+    """Use the same script order in the development page and the offline file."""
+    src = ROOT / 'src'
+    html = (src / 'index.html').read_text('utf-8')
+    css = (src / 'style.css').read_text('utf-8')
+    html = html.replace('<link rel="stylesheet" href="style.css" />', f'<style>{css}</style>')
+
+    def inline(match):
+        name = match[1]
+        if name == '../vendor/mediabunny.min.js':
+            notice = (
+                '<!-- Mediabunny 1.66.8, MPL-2.0. Sources and distribution: '
+                'https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz\n'
+                + vendor('MPL-2.0.txt') + '-->\n'
+            )
+            return notice + '<script>' + vendor('mediabunny.min.js') + '</script>'
+        path = (src / name).resolve()
+        if src not in path.parents or path.suffix != '.js':
+            raise ValueError(f'Unexpected script path: {name}')
+        script = path.read_text('utf-8')
+        if '</script' in script.lower():
+            raise ValueError(f'Escape closing script tags in {name}')
+        return f'<script>\n// {name}\n{script}</script>'
+
+    html = re.sub(r'<script src="([^"]+)"></script>', inline, html)
+    if '<script src=' in html or '<link rel="stylesheet"' in html or '<!-- Mediabunny' not in html:
+        raise ValueError('Incomplete offline build. Check src/index.html')
+    return html.encode('utf-8')
 
 
 def build(destination):
