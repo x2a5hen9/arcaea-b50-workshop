@@ -127,7 +127,7 @@ function renderLibrary() {
   $('libCount').textContent =
     '已配 ' + movies.size + ' / 50 首　·　' + libraryPool.size + ' 个视频';
   $('clearPool').disabled = !libraryPool.size && !preferences().size;
-  $('missingList').disabled = !missing;
+  $('findVideos').disabled = !missing;
   $('aiBtn').disabled = !atlas;
   const filter = $('libFilter'),
     q = $('findSong').value.trim().toLowerCase();

@@ -842,3 +842,81 @@ dialog details {
     padding-bottom: 10px;
   }
 }
+
+#searchBox {
+  width: min(710px, 94vw);
+  max-width: none;
+  background: #191a28;
+}
+#searchCount {
+  font-size: 13px;
+}
+.searchActions {
+  margin: 18px 0 10px;
+}
+#preferredCreator {
+  flex: 1;
+  min-width: 205px;
+  background: #10111a;
+}
+#searchMessage,
+.searchReason {
+  font-size: 13px;
+  color: #b6b6d1;
+}
+#videoPrompt {
+  width: 100%;
+  height: 95px;
+  margin-top: 8px;
+}
+#searchRows {
+  margin-top: 16px;
+  max-height: 51vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.searchItem {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 48px 90px 110px;
+  gap: 8px;
+  align-items: center;
+  min-height: 52px;
+  padding: 7px 10px;
+  border-top: 1px solid #333449;
+}
+.searchItem .libId {
+  grid-row: auto;
+}
+.searchItem a,
+.searchItem button {
+  color: #cbb8ff;
+  justify-self: end;
+  text-decoration: none;
+  font-size: 13px;
+  padding: 5px;
+}
+.searchItem a:visited {
+  color: #93cfc9;
+}
+.searchItem a:hover {
+  text-decoration: underline;
+}
+.searchItem:hover {
+  background: #242537;
+}
+.searchName {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .searchItem {
+    grid-template-columns: 33px minmax(0, 1fr) 30px 96px;
+    padding: 6px 0;
+    gap: 4px;
+  }
+  .searchReason {
+    grid-area: 2/2/3/4;
+  }
+  .searchActions button {
+    font-size: 12px;
+  }
+}

@@ -23,7 +23,8 @@ python -B build.py
 导入 Yurisaki 五列十行的完整 B50 原图，打开「素材库」并选择视频文件夹。文件名如 `Testify [BYD 12] 谱面确认.mp4`、`B11-Testify.mp4` 或 `B11.mp4`。按曲名匹配时可跨排名复用。没有难度标签的文件请核对版本。重名、难度冲突或缺视频时，可筛选「未匹配」手选，也可以导出清单。
 
 - 离线识别按固定位置比较文字和色条特征，当前有 70 个完整曲名模板，适合 1920 × 1750 原图。分辨率、字体、压缩和排版都会影响结果。单曲 PTT 按 7.0 分数及定数估算，末位可能有差异。请对照原卡校对。校对信息用于匹配和工程保存，视频中的成绩卡保留原图。
-- 「AI 补全」提供去页眉的成绩图和提示词。自行发给 AI，粘贴 JSON，核对差异后确认。图片仍含成绩，分享前请自行检查。工坊不连接 AI 或视频站点。
+- 「AI 补全曲名」提供去页眉的成绩图和提示词。自行发给 AI，粘贴 JSON，核对差异后确认。图片仍含成绩，分享前请自行检查。工坊不会自动把数据发送到 AI 或视频站点。
+- 「找缺的视频」按曲名和难度生成 B 站搜索链接，支持填写优先查找的 UP 主。点击单曲链接才打开搜索页。也可以复制找谱提示词给能联网的 AI。重复视频、曲名或难度缺失等需核对的项目会单独列出。TXT 清单仍包含所有未配项和候选文件名。
 - 同一页面换表会按曲名重配，纯编号文件需要重新选择。选文件夹会替换本次列表，「添加视频」可追加。手选记录按曲名、难度及文件标识存在当前浏览器，清空列表时会一并清除。重开页面需重新选文件夹。工程 JSON 保存成绩卡、曲目信息、点评和时间，不保存本地路径或视频。备用 Python 合成器仍需按 B 编号命名。
 
 ## 去哪里改
@@ -33,6 +34,7 @@ python -B build.py
 | 按钮、对话框与界面样式 | [index.html](src/index.html) 和 [style.css](src/style.css) |
 | 新分表格式和裁切 | [core/boards.js](src/core/boards.js) |
 | 文字特征、识别与校对 | [patterns.js](src/core/patterns.js)、[recognition.js](src/core/recognition.js)、[metadata.js](src/core/metadata.js) |
+| 找谱、搜索链接和提示词 | [core/search.js](src/core/search.js)、[search.js](src/search.js) |
 | 素材库、手选记录、AI 补全 | [library.js](src/library.js) |
 | 视频文件名识别与重号处理 | [core/matching.js](src/core/matching.js) |
 | 曲目排序、页码、时间与连续片段 | [core/timeline.js](src/core/timeline.js) |

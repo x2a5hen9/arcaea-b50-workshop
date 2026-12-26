@@ -88,14 +88,25 @@ def check(page, url, tmp):
     assert page.evaluate('tracks[49].meta.name') == 'Example'
     page.click('#aiApply')
     assert page.evaluate('tracks[49].meta.name') == 'Edited'
+    page.click('#findVideos')
+    page.fill('#preferredCreator', 'Demo Channel')
+    assert page.locator('#searchRows a').count() == 1
+    assert 'Demo%20Channel' in page.locator('#searchRows a').get_attribute('href')
+    assert page.evaluate("makeVideoPrompt(pendingCharts).includes('Edited')")
+    page.keyboard.press('Escape')
     page.evaluate("""async () => {
       const names=['Edited [ETR 10].mp4','Edited [ETR 10] (1).mp4']
       await ingest(names.map(name=>new File([],name)))
     }""")
     assert page.evaluate("matches[49].status==='重复视频' && movies.size===0")
+    page.click('#findVideos')
+    assert page.locator('#copyVideoPrompt').is_disabled()
+    assert page.locator('#searchRows a').count() == 0
     with page.expect_download() as report:
         page.click('#missingList')
     assert 'B50　Edited　ETR　重复视频' in report.value.path().read_text('utf-8-sig')
+    page.locator('#searchRows button').last.click()
+    assert page.input_value('#songName') == 'Edited'
     page.keyboard.press('Escape')
     with page.expect_download() as saved:
         page.click('#save')

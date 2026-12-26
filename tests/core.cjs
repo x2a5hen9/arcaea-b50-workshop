@@ -4,11 +4,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-const rules = ['boards','patterns','recognition','metadata','matching','timeline'].map(name =>
+const rules = ['boards','patterns','recognition','metadata','matching','search','timeline'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, positioned } = vm.runInNewContext(
-  rules.join('\n') + '\n;({matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,positioned})'
+const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, positioned } = vm.runInNewContext(
+  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,positioned})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -59,3 +59,12 @@ assert.equal(parsed.get(2).ptt,12.2)
 assert.equal(tags[1].meta.score,undefined)
 for(const bad of [[{rank:1,name:'a'},{rank:1,name:'b'}],[{rank:1,score:-1}],[{rank:1,constant:[12]}],[{rank:0,name:'a'}],[{rank:1,difficulty:'foo'}]])assert.throws(()=>parseCorrection(JSON.stringify(bad),tags))
 console.log('OK: title, difficulty, conflict, reuse, metadata and AI validation')
+
+const need = missingCharts(tags, lookup('Testify [FTR 10].mp4','ω4.mp4','#1f1e33.mp4','#1f1e33 (1).mp4'))
+assert.deepEqual(Array.from(need,c=>c.action),['搜索','核对本地视频'])
+const prompt=makeVideoPrompt(need,'A & B')
+assert.ok(prompt.includes('Testify')&&prompt.includes('BYD')&&prompt.includes('A & B'))
+assert.ok(!prompt.includes('.mp4')&&!prompt.includes('ω4')&&!prompt.includes('#1f1e33'))
+assert.equal(makeVideoPrompt([]),'')
+assert.equal(new URL(videoSearch({name:'#1f1e33',difficulty:'FTR'},'A & B')).searchParams.get('keyword'),'Arcaea #1f1e33 FTR 谱面确认 A & B')
+console.log('OK: scoped search, URL encoding and privacy')

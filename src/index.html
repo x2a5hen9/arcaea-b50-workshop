@@ -184,7 +184,7 @@
         ><input type="file" webkitdirectory multiple id="folder" hidden />
         <button id="addFiles">添加视频</button
         ><button class="plain" id="clearPool">清空列表</button> <span class="sp"></span
-        ><button id="missingList">导出缺失清单</button><button id="aiBtn">AI 补全</button>
+        ><button id="findVideos">找缺的视频</button><button id="aiBtn">AI 补全曲名</button>
       </div>
       <div class="libSplit">
         <div>
@@ -240,6 +240,27 @@
           <div id="libNote" role="status"></div>
         </div>
       </div>
+    </dialog>
+    <dialog id="searchBox" aria-labelledby="searchTitle">
+      <form method="dialog" class="row">
+        <h2 id="searchTitle">找缺的视频</h2>
+        <span id="searchCount" class="mint"></span> <span class="sp"></span
+        ><button class="plain slim">关闭 ×</button>
+      </form>
+      <div class="row searchActions">
+        <input
+          id="preferredCreator"
+          type="text"
+          maxlength="60"
+          placeholder="优先找哪位 UP 主？（选填）"
+          aria-label="优先查找的 UP 主"
+        />
+        <button id="copyVideoPrompt" class="main">复制 AI 找谱提示词</button
+        ><button id="missingList">导出缺失清单</button>
+      </div>
+      <div id="searchMessage" role="status"></div>
+      <textarea id="videoPrompt" aria-label="找谱提示词" readonly hidden></textarea>
+      <div id="searchRows"></div>
     </dialog>
     <dialog id="aiDialog" aria-labelledby="aiTitle">
       <form method="dialog" class="row">
@@ -303,8 +324,9 @@
         <summary>怎么配视频、选段和翻页？</summary>
         <p>
           点「素材库」选文件夹，按曲名和难度匹配，如 Testify [BYD 12].mp4。只有编号的 B50.mp4
-          也能用。未标难度请核对，重名或冲突可手选。换表会按曲名重配，重开页面需再选文件夹。浏览器无法播放时建议用
-          H.264 MP4。
+          也能用。未标难度请核对，重名或冲突可手选。点「找缺的视频」可以按曲名和难度去 B
+          站搜索，或复制提示词交给自己的
+          AI。换表会按曲名重配，重开页面需再选文件夹。浏览器无法播放时建议用 H.264 MP4。
         </p>
         <p>
           拖动播放条，分别点「设为起点」和「设为终点」，也能直接填秒数。点「＋
@@ -367,12 +389,14 @@
     <script src="core/recognition.js"></script>
     <script src="core/metadata.js"></script>
     <script src="core/matching.js"></script>
+    <script src="core/search.js"></script>
     <script src="core/timeline.js"></script>
     <script src="state.js"></script>
     <script src="stage.js"></script>
     <script src="editor.js"></script>
     <script src="media.js"></script>
     <script src="library.js"></script>
+    <script src="search.js"></script>
     <script src="project.js"></script>
     <script src="export/images.js"></script>
     <script src="export/movie.js"></script>
