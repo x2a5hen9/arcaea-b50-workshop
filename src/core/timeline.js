@@ -28,5 +28,22 @@ function clockText(seconds) {
   return (v >= 60 ? Math.floor(v / 60) + ' 分 ' : '') + Number((v % 60).toFixed(2)) + ' 秒';
 }
 function joins(a, b) {
-  return a && b && a.file === b.file && Math.abs(a.p.end - b.p.start) < 0.001;
+  return !!(a && b && a.r === b.r && a.file === b.file && touching(a.p, b.p));
+}
+function touching(a, b) {
+  return Number.isFinite(a?.end) && a.end === b?.start;
+}
+function turnLength(n) {
+  return Math.min(24, Math.max(1, Math.floor(n * 0.6)));
+}
+// Decode adjacent pages in one pass. Page boundaries are offsets into that stream.
+function pageRuns(list) {
+  const runs = [];
+  for (const [i, clip] of list.entries()) {
+    if (!joins(list[i - 1], clip)) runs.push({ ...clip, n: 0, steps: [] });
+    const run = runs.at(-1);
+    run.steps.push({ clip, offset: run.n });
+    run.n += clip.n;
+  }
+  return runs;
 }

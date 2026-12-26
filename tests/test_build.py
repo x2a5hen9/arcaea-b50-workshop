@@ -67,6 +67,25 @@ class FallbackTest(unittest.TestCase):
         self.assertEqual([r['cursor'] for r in rows], [0, 66, 108])
         self.assertEqual(len(composer.plan(self.pack, self.folder, True)[0]), 2)
 
+    def test_turn_regions(self):
+        rows, _ = composer.plan(self.pack, self.folder, False)
+        a, b = rows[:2]
+        def center_frame():
+            length = composer.turn_mask(self.folder, a, b)
+            size = 960 * 540
+            with (self.folder / 'turn.gray').open('rb') as stream:
+                stream.seek(2 * (length // 2 - 1) * size)
+                return stream.read(size)
+        self.assertTrue(composer.adjacent(a, b))
+        frame = center_frame()
+        self.assertEqual(frame[240*960+642], 255)
+        self.assertEqual(frame[240*960+120], 0)
+        b['a'] += .001
+        self.assertFalse(composer.adjacent(a, b))
+        frame = center_frame()
+        self.assertEqual(frame[240*960+120], 255)
+        self.assertEqual(frame[90*960+642], 0)
+
     def test_duplicate_ranks_rejected(self):
         (self.folder / 'B1-copy.mp4').touch()
         with self.assertRaisesRegex(ValueError, '重号'):

@@ -98,6 +98,27 @@ def check(page, url, tmp):
     video_file = tmp / 'test.mp4'
     movie.value.save_as(video_file)
     assert video_file.read_bytes()[4:8] == b'ftyp'
+    # One continuous page, then a jump. The two turns must not add any frames.
+    page.evaluate("""() => {
+      track().pages=[
+        {start:0,end:.2,text:'A'}, {start:.2,end:.4,text:'B'}, {start:.05,end:.25,text:'C'}
+      ]
+      go(50,0)
+      window.turnKinds = []
+      const fold = drawTurn
+      drawTurn=(...args)=>{if(busy) turnKinds.push(args[4]);fold(...args)}
+    }""")
+    page.click('#forward')
+    page.evaluate("beginTurn(2)")
+    page.wait_for_function("!previewTurn && pg===2")
+    page.click('#export')
+    with page.expect_download(timeout=20000) as joined:
+        page.click('#makeMovie')
+    assert page.evaluate('turnKinds.includes(false)&&turnKinds.includes(true)')
+    joined_file = tmp / 'joined.mp4'
+    joined.value.save_as(joined_file)
+    page.set_input_files('#media', joined_file)
+    page.wait_for_function('video.readyState>=2 && Math.abs(video.duration-.6)<.05')
     page.set_input_files('#media', video_file)
     page.wait_for_function('video.readyState>=2 && video.videoWidth===1920 && video.videoHeight===1080')
     assert abs(page.evaluate('video.duration') - 0.3) < 0.05

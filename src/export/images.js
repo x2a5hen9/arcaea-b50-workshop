@@ -96,7 +96,7 @@ $('batch').onclick = async () => {
   const zip = packer(),
     total = tracks.reduce((a, t) => a + t.pages.length, 0);
   let done = 0,
-    csv = '\uFEFF序号,排名,页码,叠图,画幅,宽,高,中心X,中心Y,原片起点秒,原片终点秒\r\n';
+    csv = '\uFEFF序号,排名,页码,叠图,画幅,宽,高,中心X,中心Y,原片起点秒,原片终点秒,点评高度\r\n';
   $('progress').max = total;
   $('progress').value = 0;
   $('job').showModal();
@@ -134,6 +134,7 @@ $('batch').onclick = async () => {
             560,
             p.start ?? '',
             p.end ?? '',
+            row.rating || row.date ? 532 : 642,
           ].join(',') + '\r\n';
         $('progress').value = done;
         await new Promise((resolve) => setTimeout(resolve, 0));

@@ -20,6 +20,7 @@ function trimStatus() {
   const ok = x.start != null && x.end != null && !invalid && !tooLong;
   $('markIn').disabled = $('markOut').disabled = video.hidden || video.readyState < 1;
   $('audition').disabled = $('markIn').disabled || !ok;
+  $('audition').textContent = nextPreviewPage() >= 0 ? '▶ 连播' : '▶ 试看';
   $('span').textContent = invalid
     ? '终点须晚于起点'
     : tooLong
@@ -48,7 +49,29 @@ for (const [id, key] of [
     input.oninput();
   };
 }
+function nextPreviewPage() {
+  const pages = track().pages;
+  for (let i = pg + 1; i < pages.length; i++) {
+    const p = pages[i];
+    if (p.start == null && p.end == null) continue;
+    return positioned(p) && p.end <= video.duration + 0.01 ? i : -1;
+  }
+  return -1;
+}
+function advancePreview() {
+  const next = nextPreviewPage();
+  if (next < 0) {
+    stopAt = null;
+    video.pause();
+    draw();
+    return false;
+  }
+  stopAt = track().pages[next].end;
+  beginTurn(next, true);
+  return true;
+}
 $('audition').onclick = async () => {
+  previewTurn = null;
   const p = track().pages[pg];
   video.currentTime = p.start;
   stopAt = p.end;
@@ -116,11 +139,13 @@ video.onloadedmetadata = () => {
   if (Number.isFinite(t) && t < video.duration) video.currentTime = t;
 };
 video.onpause = () => {
-  stopAt = null;
+  if (!video.paused) return;
+  if (!video.ended) stopAt = null;
   $('play').textContent = '▶ 播放';
   updatePlayer();
 };
 function clearMovie() {
+  previewTurn = null;
   video.pause();
   if (video.src) URL.revokeObjectURL(video.src);
   video.removeAttribute('src');
@@ -149,18 +174,25 @@ video.onerror = () => {
     draw();
   }
 };
+video.onended = () => {
+  if (stopAt !== null && advancePreview())
+    video.play().catch(() => {
+      stopAt = null;
+      msg('无法连播');
+    });
+};
+let playFrame = 0;
 video.onplay = () => {
+  cancelAnimationFrame(playFrame);
   $('play').textContent = 'Ⅱ 暂停';
   const frame = () => {
     if (!video.paused && !busy) {
       updatePlayer();
-      if (stopAt !== null && video.currentTime >= stopAt) {
-        video.pause();
-        draw();
-        return;
+      if (stopAt !== null && !video.seeking && video.currentTime >= stopAt) {
+        if (!advancePreview()) return;
       }
       draw();
-      requestAnimationFrame(frame);
+      playFrame = requestAnimationFrame(frame);
     }
   };
   frame();

@@ -132,12 +132,13 @@ async function makeMP4(list, total) {
     await outputFile.start();
     let frames = 0,
       last = 0;
-    for (const [index, x] of list.entries()) {
+    const runs = pageRuns(list);
+    let pageIndex = 0;
+    for (const x of runs) {
       checkStop();
       active = x;
       step = '合成视频';
-      const desc = 'B' + x.r + '　·　第 ' + (index + 1) + ' / ' + list.length + ' 段';
-      info.textContent = desc;
+      let desc = 'B' + x.r;
       input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(x.file) });
       const v = await input.getPrimaryVideoTrack(),
         a = await input.getPrimaryAudioTrack();
@@ -146,30 +147,58 @@ async function makeMP4(list, total) {
         for (let f = 0; f < x.n; f++)
           yield Math.min(x.p.start + f / FPS, checked.get(x.file) - 0.0001);
       }
-      const audio = soundBlocks(M, a, x, !joins(list[index - 1], x), !joins(x, list[index + 1]));
+      const audio = soundBlocks(M, a, x, true, true);
       const y = 560 - x.h / 2;
-      ctx.fillStyle = 'black';
-      ctx.fillRect(0, 0, 1920, 1080);
-      ctx.drawImage(render(x.r, x.j), 0, 0);
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(60, y, 1120, x.h);
-      ctx.clip();
+      let nextStep = 0,
+        plate,
+        turn = null;
       let f = 0,
         seen = false;
       try {
         for await (const sample of sink.samplesAtTimestamps(times())) {
           try {
             checkStop();
+            if (x.steps[nextStep]?.offset === f) {
+              const { clip } = x.steps[nextStep++];
+              active = clip;
+              const previous = list[pageIndex - 1];
+              pageIndex++;
+              if (previous?.r === clip.r)
+                turn = {
+                  old: copySheet(screen),
+                  start: f,
+                  length: turnLength(clip.n),
+                  both: !joins(previous, clip),
+                };
+              plate = render(clip.r, clip.j);
+              desc = 'B' + clip.r + '　·　第 ' + pageIndex + ' / ' + list.length + ' 段';
+              info.textContent = desc;
+            }
+            // Restore the incoming layout under each moving fold and once on completion.
+            if (!f || turn) {
+              ctx.fillStyle = 'black';
+              ctx.fillRect(0, 0, 1920, 1080);
+              ctx.drawImage(plate, 0, 0);
+            }
             if (sample) {
               const w = sample.displayWidth,
                 h = sample.displayHeight,
                 z = Math.min(1120 / w, x.h / h);
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(60, y, 1120, x.h);
+              ctx.clip();
               sample.draw(ctx, 620 - (w * z) / 2, 560 - (h * z) / 2, w * z, h * z);
+              ctx.restore();
               seen = true;
             } else if (!seen) throw Error('起点没有视频画面，请稍微后移。');
           } finally {
             sample?.close();
+          }
+          if (turn) {
+            const t = (f - turn.start + 1) / turn.length;
+            if (t >= 1) turn = null;
+            else drawTurn(ctx, turn.old, tracks[x.r - 1], t, turn.both);
           }
           if (f % 120 === 0) {
             step = '合成声音';
@@ -188,7 +217,6 @@ async function makeMP4(list, total) {
         }
       } finally {
         await audio.return();
-        ctx.restore();
       }
       if (f !== x.n) throw Error('原视频帧数不足，请检查选段。');
       input.dispose();

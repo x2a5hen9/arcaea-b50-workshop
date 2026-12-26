@@ -396,6 +396,7 @@ function draw(r = rank, j = pg, live = true) {
   line(48, 1040, 1876, 1040, m + '70', 1.5);
   diamond(962, 1040, 6, m);
   if (live) {
+    previewFold();
     over = n > 11;
     $('hint').className = over ? 'warn' : '';
     $('hint').textContent = over

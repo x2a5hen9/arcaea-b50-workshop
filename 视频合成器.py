@@ -47,14 +47,65 @@ def plan(pack, folder, preview):
             continue
         h=int(row['高'])
         require(h in (630,840) and int(row['宽'])==1120,'叠图规格不支持。')
-        n = round(b*FPS)-round(a*FPS)
-        pages.append(dict(rank=rank,source=matches[0],a=a,b=b,name=name,h=h,n=n,cursor=cursor))
+        review_h=int(row.get('点评高度','642'))
+        require(review_h in (532,642),'点评高度有误。')
+        n = int(b*FPS+.5)-int(a*FPS+.5)
+        pages.append(dict(rank=rank,source=matches[0],a=a,b=b,name=name,h=h,n=n,cursor=cursor,review_h=review_h))
         cursor+=n
         if preview and len(pages)==2:
             break
     require(not missing,'请检查文件名是否以 B 编号开头。'+'、'.join(dict.fromkeys(missing)))
     require(pages,'没有填写起止时间的页面。请先在工坊标出至少一段，重新打包。')
     return pages,skipped
+
+def adjacent(a,b):
+    return a['rank']==b['rank'] and a['source']==b['source'] and a['b']==b['a']
+
+
+def turn_mask(folder,previous,page):
+    """Half-resolution mattes for the outgoing frame and the moving page edge."""
+    from math import pi, sin
+    length=min(24,max(1,int(page['n']*.6)))
+    regions=[(607,181,331,page['review_h']//2)]
+    if not adjacent(previous,page):
+        regions.append((30,round(280-page['h']/4),560,page['h']//2))
+    with (folder/'turn.gray').open('wb') as output:
+        for frame in range(1,length+1):
+            t=frame/length
+            ease=t*t*(3-2*t)
+            mask=bytearray(960*540)
+            light=bytearray(960*540)
+            for x,y,w,h in regions:
+                tilt=h*.14
+                span=max(1,round(min(24,w*.062)*sin(pi*t)))
+                ramp=bytes(round(230*(1-k/span)**1.5) for k in range(span))
+                for row in range(h):
+                    edge=round((w+tilt)*(1-ease)-row*.14)
+                    lo,hi=max(0,edge-span),max(0,min(w,edge))
+                    pos=(y+row)*960+x
+                    mask[pos:pos+hi]=b'\xff'*hi
+                    if hi>lo:
+                        light[pos+lo:pos+hi]=ramp[lo-edge+span:hi-edge+span]
+            output.write(mask)
+            output.write(light)
+    return length
+
+
+def turn_graph(folder,previous,page,index,source):
+    length=turn_mask(folder,previous,page)
+    source+=['-sseof','-0.06','-i',f'part{index-1:04}.mp4',
+             '-f','rawvideo','-pixel_format','gray','-video_size','960x1080',
+             '-framerate','60','-i','turn.gray']
+    return (f';[2:v]reverse,trim=end_frame=1,setpts=PTS-STARTPTS,tpad=stop_mode=clone:stop={length-1}[old];'
+            '[3:v]split[mask][edge];'
+            '[mask]crop=960:540:0:0,scale=1920:1080,setsar=1[m];'
+            '[edge]crop=960:540:0:540,scale=1920:1080,setsar=1[e];'
+            f'color=c=0xeeeaff:s=1920x1080:r=60,trim=end_frame={length}[white];'
+            '[old][m]alphamerge=shortest=1[outgoing];'
+            '[white][e]alphamerge=shortest=1[fold];'
+            '[incoming][outgoing]overlay=eof_action=pass[under];'
+            '[under][fold]overlay=eof_action=pass,format=yuv420p[v]')
+
 
 def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=lambda:False):
     ff = ff or find_ffmpeg()
@@ -94,8 +145,6 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
                     try:proc.wait(timeout=.25)
                     except subprocess.TimeoutExpired:pass
             require(proc.returncode==0,'编码失败 '+(d/'encode.log').read_text('utf8','replace')[-350:])
-        def adjacent(a,b):
-            return a['source']==b['source'] and abs(a['b']-b['a'])<.001
         entries=['ffconcat version 1.0']
         chapters=[';FFMETADATA1']
         with (d/'audio.pcm').open('wb') as pcm:
@@ -116,6 +165,8 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
                        f'pad=1920:1080:620-iw/2:560-ih/2:black,setsar=1,tpad=stop_mode=clone:stop=20,'
                        f'trim=end_frame={n},setpts=N/(60*TB)[base];'
                        '[base][1:v]overlay=0:0:eof_action=repeat,format=yuv420p[v]')
+                if not first:
+                    graph=graph.removesuffix('[v]')+'[incoming]'+turn_graph(d,pages[i-1],p,i,source)
                 audio='[0:a:0]' if probes[p['source']][1] else 'anullsrc=r=48000:cl=stereo,'
                 samples=n*800
                 fade=min(3360,samples//3)

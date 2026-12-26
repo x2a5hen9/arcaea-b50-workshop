@@ -39,6 +39,7 @@ function sync() {
   draw();
 }
 function go(r, p = 0) {
+  previewTurn = null;
   stopAt = null;
   video.pause();
   const change = rank !== r;
@@ -67,8 +68,8 @@ for (let i = 1; i <= 6; i++) {
 }
 $('prev').onclick = () => go(rank + 1);
 $('next').onclick = () => go(rank - 1);
-$('back').onclick = () => go(rank, pg - 1);
-$('forward').onclick = () => go(rank, pg + 1);
+$('back').onclick = () => beginTurn(pg - 1);
+$('forward').onclick = () => beginTurn(pg + 1);
 $('add').onclick = () => {
   track().pages.splice(pg + 1, 0, { text: '' });
   dirty = true;

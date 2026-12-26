@@ -18,6 +18,8 @@ python -B build.py
 - `dist/B50模板工坊-离线版-v版本号.zip` 是给玩家的离线包。每次只打包明确指定的四个文件。
 - 版本号取自 [VERSION](VERSION)。修改源码后请重新构建。请勿直接编辑生成的 HTML。
 
+同曲多页可点「连播」。上一页终点与下一页起点相等时，只翻点评，音画连续。时间不同则谱面和点评同步翻页。动效占用下一页开头最多 0.4 秒，不增加时长。PNG 仍为静态图片。
+
 ## 外观
 
 右侧切换到「外观」，配色、背景、署名和 PTT 徽章对全片生效。配色选「自动」时按章节变化，允许单曲覆盖。背景和头像居中裁切，徽章图片完整显示。换表保留外观。
@@ -43,6 +45,7 @@ python -B build.py
 | 找谱、搜索链接和提示词 | [core/search.js](src/core/search.js)、[search.js](src/search.js) |
 | 素材库、手选记录、AI 补全 | [library.js](src/library.js) |
 | 视频文件名识别与重号处理 | [core/matching.js](src/core/matching.js) |
+| 翻页预览与导出 | [turn.js](src/turn.js) |
 | 曲目排序、页码、时间与连续片段 | [core/timeline.js](src/core/timeline.js) |
 | 全片外观、图片与外观文件 | [appearance.js](src/appearance.js) |
 | 视频排版、配色、文字和透明窗口 | [stage.js](src/stage.js) |
