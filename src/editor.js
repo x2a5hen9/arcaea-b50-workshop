@@ -95,10 +95,7 @@ $('review').oninput = () => {
   draw();
   nav();
 };
-$('player').oninput = () => {
-  dirty = true;
-  draw();
-};
+$('player').oninput = () => appearanceChanged();
 function pick(btn, input, fn) {
   $(btn).onclick = () => $(input).click();
   $(input).onchange = async () => {

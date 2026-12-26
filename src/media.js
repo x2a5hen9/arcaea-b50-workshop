@@ -26,9 +26,8 @@ function trimStatus() {
       ? '选段超过视频时长'
       : ok
         ? (x.end - x.start).toFixed(2) + ' 秒'
-        : video.hidden
-          ? '可直接填写原片秒数。'
-          : '拖动播放条，分别标记起点和终点。';
+        : '';
+  $('span').hidden = !$('span').textContent;
   $('span').className = tooLong || invalid ? 'warn' : '';
 }
 for (const [id, key] of [
@@ -133,11 +132,8 @@ function clearMovie() {
 function showMovie() {
   clearMovie();
   const f = movies.get(rank);
-  $('movieInfo').textContent = f
-    ? 'B' + rank + '　' + f.name + '　·　已配 ' + movies.size + ' / 50 首'
-    : movies.size
-      ? '本曲暂无视频　·　已配 ' + movies.size + ' / 50 首'
-      : '点「素材库」选文件夹，或把多个视频拖到这里。';
+  $('movieInfo').textContent = f ? f.name : movies.size ? '本曲暂无视频' : '';
+  $('movieInfo').parentElement.hidden = !f && !movies.size;
   if (!f) return;
   video.hidden = $('remove').hidden = false;
   video.src = URL.createObjectURL(f);

@@ -920,3 +920,125 @@ dialog details {
     font-size: 12px;
   }
 }
+
+.editorSwitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: #141522;
+  border: 1px solid #2c3041;
+  border-radius: 10px;
+  padding: 3px;
+  margin-bottom: 10px;
+  gap: 4px;
+}
+.editorSwitch button {
+  border: 0;
+  background: none;
+  color: #abaec6;
+  padding: 6px;
+  letter-spacing: 0.08em;
+}
+.editorSwitch button:hover {
+  color: white;
+}
+.editorSwitch [aria-pressed='true'] {
+  color: #f1eaff;
+  background: #37314e;
+  font-weight: 600;
+}
+#lookPanel {
+  gap: 14px;
+}
+#lookName {
+  color: #c6b3f9;
+}
+#swatches {
+  display: grid;
+  grid-template-columns: 1.45fr repeat(5, 1fr);
+  gap: 10px;
+}
+#swatches button {
+  border-radius: 8px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  font-size: 12px;
+}
+#swatches button[aria-pressed='true'] {
+  outline: 2px solid #c8b3ff;
+  outline-offset: 2px;
+}
+#swatches button:hover {
+  filter: brightness(1.18);
+}
+.lookImage {
+  padding: 0;
+  background-color: #121321;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  border: 1px dashed #61587a;
+  color: #cabded;
+  font-size: 13px;
+}
+.lookImage[data-filled='true'] {
+  border-style: solid;
+}
+.lookImage:hover,
+.lookImage.dragging {
+  background-color: #2c2841;
+  border-color: #c9b5fb;
+}
+#pickBg {
+  height: 94px;
+}
+.identity {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.identity button {
+  height: 48px;
+}
+#pickBadge {
+  background-size: contain;
+}
+.identity input {
+  margin: 0;
+}
+.identity input:disabled {
+  opacity: 0.65;
+}
+#opacityRow {
+  font-size: 12px;
+  gap: 12px;
+}
+#opacityRow input {
+  width: auto;
+  flex: 1;
+  margin: 0;
+  accent-color: #c1acf5;
+  padding: 0;
+  cursor: pointer;
+}
+#opacityText {
+  min-width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lookFooter button.slim {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.strip[hidden] + #songs {
+  margin-top: 12px;
+}
+@media (max-width: 580px) {
+  .editorSwitch {
+    margin-top: 6px;
+  }
+  .lookImage {
+    touch-action: manipulation;
+  }
+}

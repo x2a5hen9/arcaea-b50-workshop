@@ -5,6 +5,7 @@ function pagePlan(single) {
 }
 function jumpTo(x, el) {
   $('exports').close();
+  switchEditor(false);
   go(x.r, x.j);
   if (el === 'pick') $('pick').click();
   else if (el === 'multi') $('multi').click();

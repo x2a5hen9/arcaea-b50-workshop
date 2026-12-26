@@ -20,11 +20,7 @@ async function importBoard(file) {
     h = im.height;
   const format = boardFormat(w, h);
   if (!format) throw Error('请使用完整的 5 × 10 横版分表。暂不支持长图、旧版 B30 或裁剪图。');
-  if (
-    (dirty || atlas) &&
-    !confirm('导入新表会清空当前署名、点评和设置。已保存的文件不受影响，继续吗？')
-  )
-    return;
+  if ((dirty || atlas) && !confirm('换表将清空逐曲内容，保留全片外观。继续吗？')) return;
   const a = createAtlas(im, format);
   studio();
   resetDownload();
@@ -33,7 +29,7 @@ async function importBoard(file) {
   atlas = a;
   tracks = recognize(atlas).map((meta) => ({ ...clean(), meta }));
   resetMatches();
-  $('player').value = '';
+  switchEditor(false);
   dirty = true;
   go(50);
   $('format').textContent = w + ' × ' + h;
@@ -46,6 +42,10 @@ window.ondrop = async (e) => {
   e.preventDefault();
   if (busy || document.querySelector('dialog[open]:not(#library)')) return;
   if ($('library').open && ![...e.dataTransfer.files].some(isVideo)) return;
+  if (!$('lookPanel').hidden && e.dataTransfer.files[0]?.type.startsWith('image/')) {
+    msg('请将图片拖到对应的选图框。');
+    return;
+  }
   if (e.dataTransfer.files.length)
     try {
       if (atlas && [...e.dataTransfer.files].some(isVideo)) {
@@ -75,6 +75,7 @@ $('save').onclick = () => {
   const json = JSON.stringify({
     format: 'b50-overlay-v1',
     player: $('player').value,
+    look: packLook(),
     rank,
     pg,
     tracks,
@@ -82,11 +83,13 @@ $('save').onclick = () => {
   });
   download(new Blob([json], { type: 'application/json' }), 'B50-叠图工程.json');
   dirty = false;
-  msg('工程已导出，含成绩卡和文字，不含视频。');
+  msg('工程已保存，不含视频。');
 };
 pick('load', 'project', async (f) => {
   if (f.size > 25000000) throw Error('工程文件过大');
   const data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+  if (data?.format === 'b50-look-v1') throw Error('请在「外观」里套用此文件。');
+  if (!data || typeof data !== 'object') throw Error('工程文件无效');
   const legacy = Array.isArray(data.songs) && data.songs.length === 50 && data.version === 1;
   if (legacy && !atlas) throw Error('旧版逐曲工程不含成绩图，请先导入对应分表图。');
   const list = legacy ? data.songs : data.tracks;
@@ -116,6 +119,7 @@ pick('load', 'project', async (f) => {
     });
     return item;
   });
+  const style = legacy ? null : await unpackLook(data.look);
   let a = legacy ? atlas : null;
   if (!legacy && data.cards) {
     if (typeof data.cards !== 'string' || !data.cards.startsWith('data:image/png;base64,'))
@@ -150,7 +154,8 @@ pick('load', 'project', async (f) => {
   clearMovie();
   tracks = fresh;
   atlas = a;
-  if (!legacy) $('player').value = String(data.player || '').slice(0, 28);
+  if (!legacy) setLook(style, data.player);
+  switchEditor(false);
   const r = Number.isInteger(data.rank) && data.rank >= 1 && data.rank <= 50 ? data.rank : 50;
   dirty = legacy;
   rank = r;

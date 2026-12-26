@@ -18,8 +18,8 @@ function renderSearch() {
   $('preferredCreator').hidden = $('copyVideoPrompt').disabled = !searchable.length;
   $('videoPrompt').hidden = true;
   $('searchMessage').textContent = searchable.length
-    ? '只在点击搜索时打开 B 站，找到素材后回到素材库添加视频。'
-    : '先核对曲名、难度或已有视频，再搜索缺少的曲目。';
+    ? '点击曲目链接，前往 B 站。'
+    : '请先核对下列曲目。';
   for (const chart of [...searchable, ...rest]) {
     const row = document.createElement('div');
     row.className = 'searchItem';
@@ -68,7 +68,7 @@ $('copyVideoPrompt').onclick = async () => {
   if (!prompt) return;
   try {
     await navigator.clipboard.writeText(prompt);
-    message.textContent = '已复制。粘贴给能联网的 AI 即可，只包含可搜索的曲目。';
+    message.textContent = '已复制，仅含待搜索曲目。';
   } catch {
     const box = $('videoPrompt');
     box.value = prompt;

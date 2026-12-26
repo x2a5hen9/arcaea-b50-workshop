@@ -18,10 +18,44 @@ def check(page, url, tmp):
     page.fill('#review', '测试 **重点**')
     page.click('#add')
     page.fill('#review', '第二页')
+    page.click('#lookTab')
+    assert not page.is_visible('#editPanel')
+    page.fill('#player', 'Player')
+    page.fill('#pttValue', '13')
+    page.locator('#swatches button').last.click()
+    assert page.input_value('#pttValue') == '13.000'
+    # Exercise all image slots offline with a generated color card.
+    page.evaluate("""async () => {
+        const c=document.createElement('canvas');c.width=256;c.height=144
+        const ctx=c.getContext('2d');ctx.fillStyle='#129863';ctx.fillRect(0,0,256,144)
+        const blob=await new Promise(resolve=>c.toBlob(resolve))
+        const f=new File([blob],'image.png',{type:'image/png'})
+        await Promise.all(['Avatar','Bg','Badge'].map(slot=>putPicture(f,slot)))
+    }""")
+    assert page.is_disabled('#pttValue')
+    assert page.evaluate('look.Avatar.width===320 && look.Badge.width===480 && look.Bg.width===1920')
+    page.click('#clearBadge')
+    assert page.input_value('#pttValue') == '13.000'
+    page.locator('#bgOpacity').fill('100')
+    with page.expect_download() as preset:
+        page.click('#saveLook')
+    assert '第二页' not in preset.value.path().read_text('utf-8')
+    page.click('#resetLook')
+    assert page.input_value('#player') == ''
+    page.set_input_files('#lookJson', preset.value.path())
+    page.wait_for_function("look.ptt==='13.000' && look.palette===4 && look.opacity===100 && !!look.Avatar")
+    assert page.input_value('#player') == 'Player'
+    assert page.evaluate("""() => {
+      const ctx=render(50,0).getContext('2d')
+      return ctx.getImageData(8,500,1,1).data[1]>120 && !ctx.getImageData(600,500,1,1).data[3]
+    }""")
+    page.click('#editTab')
+    assert page.input_value('#review') == '第二页'
     with page.expect_download() as saved:
         page.click('#save')
     page.set_input_files('#project', saved.value.path())
     page.wait_for_function("tracks[49].pages[1].text==='第二页'&&!dirty")
+    assert page.evaluate("look.ptt==='13.000' && look.palette===4 && !!look.Bg")
     page.click('#export')
     page.click('#otherExports summary')
     with page.expect_download(timeout=45000) as archive:
@@ -75,6 +109,7 @@ def check(page, url, tmp):
       await importBoard(new File([blob],'board.png',{type:'image/png'}))
     }""")
     assert page.evaluate('tracks.every(t=>!t.meta.name&&t.meta.score===null)')
+    assert page.evaluate("look.ptt==='13.000' && !!look.Avatar")
     page.click('#multi')
     page.fill('#songName', 'Example')
     page.select_option('#songDiff', 'ETR')

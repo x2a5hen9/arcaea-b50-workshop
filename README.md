@@ -18,6 +18,12 @@ python -B build.py
 - `dist/B50模板工坊-离线版-v版本号.zip` 是给玩家的离线包。每次只打包明确指定的四个文件。
 - 版本号取自 [VERSION](VERSION)。修改源码后请重新构建。请勿直接编辑生成的 HTML。
 
+## 外观
+
+右侧切换到「外观」，配色、背景、署名和 PTT 徽章对全片生效。配色选「自动」时按章节变化，允许单曲覆盖。背景和头像居中裁切，徽章图片完整显示。换表保留外观。
+
+「保存外观」导出独立的 JSON，含署名、PTT 和所选图片，不含分表、视频或点评。可在其他工程「套用外观」。分享前请检查个人信息和图片授权。
+
 ## 素材库
 
 导入 Yurisaki 五列十行的完整 B50 原图，打开「素材库」并选择视频文件夹。文件名如 `Testify [BYD 12] 谱面确认.mp4`、`B11-Testify.mp4` 或 `B11.mp4`。按曲名匹配时可跨排名复用。没有难度标签的文件请核对版本。重名、难度冲突或缺视频时，可筛选「未匹配」手选，也可以导出清单。
@@ -38,6 +44,7 @@ python -B build.py
 | 素材库、手选记录、AI 补全 | [library.js](src/library.js) |
 | 视频文件名识别与重号处理 | [core/matching.js](src/core/matching.js) |
 | 曲目排序、页码、时间与连续片段 | [core/timeline.js](src/core/timeline.js) |
+| 全片外观、图片与外观文件 | [appearance.js](src/appearance.js) |
 | 视频排版、配色、文字和透明窗口 | [stage.js](src/stage.js) |
 | 工程状态、读写与旧版导入 | [state.js](src/state.js) 和 [project.js](src/project.js) |
 | 逐曲编辑、播放与选段 | [editor.js](src/editor.js) 和 [media.js](src/media.js) |

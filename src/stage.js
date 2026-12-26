@@ -186,10 +186,106 @@ function demoScene(Y, h) {
   text('谱面预览', 620, Y + h * 0.26, 43, '#ffffff', 'center');
   text('D E M O', 620, Y + h * 0.26 + 48, 22, '#d6cdff', 'center');
 }
+function drawPlayer(ink, paper, d, m) {
+  const name = $('player').value.trim(),
+    hasBadge = look.Badge || look.ptt;
+  if (!hasBadge && !look.Avatar) {
+    text(name, 916, 59, 38, ink, 'center', false, 660);
+    return;
+  }
+  font(38);
+  const imageWidth = look.Avatar ? 108 : 0,
+    badgeWidth = hasBadge ? 146 : 0;
+  const space = name ? 18 : 0,
+    width = Math.min(650 - imageWidth - badgeWidth - space * 2, g.measureText(name).width);
+  let x =
+    916 -
+    (width + imageWidth + badgeWidth + space * ((look.Avatar ? 1 : 0) + (hasBadge ? 1 : 0))) / 2;
+  if (look.Avatar) {
+    const cx = x + 54,
+      cy = 56;
+    g.save();
+    g.shadowColor = '#09052659';
+    g.shadowBlur = 10;
+    diamond(cx, cy, 56, d);
+    g.restore();
+    diamond(cx, cy, 53, paper);
+    g.save();
+    diamond(cx, cy, 50, d);
+    g.clip();
+    g.drawImage(look.Avatar, cx - 58, cy - 58, 116, 116);
+    g.restore();
+    x += imageWidth + space;
+  }
+  if (name) {
+    text(name, x, 59, 38, ink, 'left', false, width);
+    x += width + space;
+  }
+  if (look.Badge) g.drawImage(look.Badge, x - 5, 0, 156, 104);
+  else if (look.ptt) drawPtt(x + 73, 46, look.ptt, d, m);
+}
+function drawPtt(x, y, value, d, m) {
+  const n = Number(value),
+    count = n >= 13 ? 3 : n >= 12.5 ? 2 : n >= 12 ? 1 : 0;
+  const base = count === 3 ? '#6c0b36' : count ? '#401851' : d;
+  const glint = count === 3 ? '#f25b92' : count ? '#c383df' : m;
+  g.save();
+  g.translate(x, y);
+  const shine = g.createLinearGradient(-30, -45, 28, 43);
+  shine.addColorStop(0, glint);
+  shine.addColorStop(0.48, base);
+  shine.addColorStop(1, glint);
+  g.shadowBlur = 11;
+  g.shadowColor = base + '80';
+  diamond(0, 5, 50, shine);
+  g.shadowBlur = 0;
+  diamond(0, 5, 45, '#ffffffb0');
+  diamond(0, 5, 43, shine);
+  const rim = [
+    [-77, 0],
+    [-59, -25],
+    [59, -25],
+    [77, 0],
+    [59, 25],
+    [-59, 25],
+  ];
+  poly(rim, '#fff');
+  g.scale(0.975, 0.94);
+  poly(rim, base);
+  poly(
+    [
+      [-76, 0],
+      [-59, -24],
+      [58, -24],
+      [68, -9],
+      [-69, 9],
+    ],
+    '#ffffff1c',
+  );
+  text(value, 0, 13, 37, '#fff', 'center', true, 122);
+  for (let i = 0; i < count; i++) {
+    const sx = (i - (count - 1) / 2) * 22;
+    const pts = Array.from({ length: 10 }, (_, j) => {
+      const a = (Math.PI * j) / 5,
+        r = j % 2 ? 4.5 : 10.5;
+      return [sx + Math.sin(a) * r, 36 - Math.cos(a) * r];
+    });
+    g.shadowColor = base;
+    g.shadowBlur = 6;
+    g.strokeStyle = base;
+    g.lineWidth = 2;
+    poly(pts, glint);
+    g.stroke();
+    g.shadowColor = glint;
+    g.shadowBlur = 4;
+    poly(pts, 'white');
+  }
+  g.restore();
+}
 function draw(r = rank, j = pg, live = true) {
   const row = tracks[r - 1],
     ch = Math.floor((50 - r) / 10),
-    theme = row.theme < 0 ? ch : row.theme;
+    theme = look.palette >= 0 ? look.palette : row.theme < 0 ? ch : row.theme;
   const [a, b, d, m, ink, paper] = palettes[theme],
     height = row.ratio === '4:3' ? 840 : 630,
     Y = 560 - height / 2;
@@ -210,6 +306,12 @@ function draw(r = rank, j = pg, live = true) {
   }
   for (let i = 0; i < 90; i++)
     diamond((i * 977) % 1920, (i * 359 + 81) % 1080, 1 + (i % 8 === 0 ? 4 : 1), '#ffffff88');
+  if (look.Bg) {
+    g.save();
+    g.globalAlpha = look.opacity / 100;
+    g.drawImage(look.Bg, 0, 0);
+    g.restore();
+  }
   g.fillStyle = paper + 'e6';
   g.fillRect(0, 0, 1920, 90);
   line(0, 89, 1920, 89, m + '88', 2);
@@ -224,7 +326,7 @@ function draw(r = rank, j = pg, live = true) {
     d,
   );
   text('B' + r, 414, 62, 46, 'white', 'center', true);
-  text($('player').value.trim(), 916, 59, 38, ink, 'center', false, 660);
+  drawPlayer(ink, paper, d, m);
   for (let i = 0; i < 50; i++) {
     let x = 1310 + 6.45 * i;
     poly(
@@ -298,7 +400,7 @@ function draw(r = rank, j = pg, live = true) {
     $('hint').className = over ? 'warn' : '';
     $('hint').textContent = over
       ? '多出 ' + (n - 11) + ' 行，请精简或加页。'
-      : '已用 ' + (row.pages[j].text ? n : 0) + ' / 11 行　·　**文字** 高亮';
+      : (row.pages[j].text ? n : 0) + ' / 11 行　·　**高亮**';
     $('one').disabled = over;
     $('geom').textContent = '谱面窗口 1120 × ' + height + '　中心 (620, 560)';
   }

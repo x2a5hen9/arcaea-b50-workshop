@@ -9,7 +9,7 @@
     <header>
       <div class="logo"><b>◇ B50</b> 模板工坊</div>
       <span class="sp"></span>
-      <button id="helpBtn" class="plain">使用帮助</button>
+      <button id="helpBtn" class="plain">帮助</button>
       <button id="change" class="editOnly plain">换分表</button
       ><button class="editOnly" id="openAgain">打开工程</button>
       <button id="save" class="editOnly" title="下载可继续编辑的 JSON 文件">保存工程</button
@@ -26,11 +26,11 @@
         <span class="eyebrow">ARCAEA　 /　 B50</span>
         <h1>制作你的<br />逐曲分析视频</h1>
         <p>导入分表，选一段谱面，写下你的打法。</p>
-        <button class="main" id="import">＋　导入分表图</button>
-        <small>也可以拖入 Yurisaki 的 5 列 × 10 行完整原图</small>
+        <button class="main" id="import">导入分表</button>
+        <small>支持拖入 Yurisaki 5 × 10 原图</small>
         <div class="row">
-          <button id="load" class="plain">打开已存工程</button><i></i
-          ><button id="demo" class="plain">先试用示例 →</button>
+          <button id="load" class="plain">打开工程</button><i></i
+          ><button id="demo" class="plain">看示例 →</button>
         </div>
       </div>
       <div class="sample">
@@ -82,7 +82,11 @@
         </div>
       </section>
       <aside>
-        <div class="card panel">
+        <div class="editorSwitch" role="group" aria-label="编辑模式">
+          <button id="editTab" aria-pressed="true" aria-controls="editPanel">逐曲</button
+          ><button id="lookTab" aria-pressed="false" aria-controls="lookPanel">外观</button>
+        </div>
+        <div class="card panel" id="editPanel">
           <div class="row">
             <h2><b>1</b>选视频</h2>
             <span class="sp"></span
@@ -127,29 +131,23 @@
           <div class="row">
             <h2><b>3</b>写点评</h2>
             <div class="sp"></div>
-            <button class="slim" id="add">＋ 加一页</button>
+            <button class="slim" id="add">＋ 加页</button>
           </div>
           <div class="row" id="pages" hidden>
             <button class="slim" id="back">‹</button><small id="page"></small
             ><button class="slim" id="forward">›</button><span class="sp"></span
             ><button class="slim plain" id="del">删页</button>
           </div>
-          <textarea
-            id="review"
-            rows="4"
-            maxlength="1800"
-            placeholder="这段难在哪？你是怎么打的？"
-          ></textarea>
+          <textarea id="review" rows="4" maxlength="1800" placeholder="写下打法或感受…"></textarea>
           <div id="hint"></div>
           <div class="row">
-            <small>推荐程度</small>
+            <small>推荐</small>
             <div id="stars"></div>
           </div>
           <hr />
           <details id="extras">
-            <summary>署名、日期与画面设置</summary>
-            <label>全片署名<input id="player" maxlength="28" placeholder="可留空" /></label
-            ><label>本曲达成日期<input type="date" id="date" /></label>
+            <summary>本曲设置</summary>
+            <label>达成日期<input type="date" id="date" /></label>
             <div class="fit">
               <label
                 >谱面画幅<select id="ratio">
@@ -157,8 +155,8 @@
                   <option>16:9</option>
                 </select></label
               ><label
-                >章节配色<select id="theme">
-                  <option value="-1">跟随排名</option>
+                >本曲配色<select id="theme">
+                  <option value="-1">跟随章节</option>
                   <option value="0">雾青</option>
                   <option value="1">冰蓝</option>
                   <option value="2">暮樱</option>
@@ -167,8 +165,66 @@
                 </select></label
               >
             </div>
-            <button id="fit" class="slim" disabled>按视频重设所有画幅</button>
+            <button id="fit" class="slim" disabled>自动匹配画幅</button>
           </details>
+        </div>
+        <div id="lookPanel" class="card panel" hidden>
+          <div class="row">
+            <h2>全片配色</h2>
+            <span class="sp"></span><small id="lookName"></small>
+          </div>
+          <div id="swatches" role="group" aria-label="全片配色"></div>
+          <hr />
+          <div class="row">
+            <h2>背景</h2>
+            <span class="sp"></span><button class="slim plain" id="clearBg" hidden>移除</button>
+          </div>
+          <button class="lookImage" id="pickBg" aria-label="选择背景" title="选择背景">
+            <span>＋ 选图</span>
+          </button>
+          <label class="row" id="opacityRow" hidden
+            >不透明度<input type="range" id="bgOpacity" min="0" max="100" value="75" /><output
+              id="opacityText"
+            ></output
+          ></label>
+          <hr />
+          <div class="row">
+            <h2>署名</h2>
+            <span class="sp"></span
+            ><button class="slim plain" id="clearAvatar" hidden>移除头像</button>
+          </div>
+          <div class="identity">
+            <button class="lookImage" id="pickAvatar" aria-label="选择头像" title="选择头像">
+              <span>头像</span>
+            </button>
+            <input id="player" maxlength="28" placeholder="玩家名" aria-label="玩家名" />
+          </div>
+          <div class="row">
+            <h2>PTT 徽章</h2>
+            <span class="sp"></span
+            ><button class="slim plain" id="clearBadge" hidden>移除徽章</button>
+          </div>
+          <div class="identity">
+            <button class="lookImage" id="pickBadge" aria-label="选择徽章图片" title="选择徽章图片">
+              <span>选图</span>
+            </button>
+            <input
+              id="pttValue"
+              type="text"
+              inputmode="decimal"
+              maxlength="6"
+              placeholder="或填数值，如 13.000"
+              aria-label="PTT 数值"
+            />
+          </div>
+          <input type="file" accept="image/jpeg,image/png,image/webp" id="lookFile" hidden />
+          <hr />
+          <div class="row lookFooter">
+            <button id="loadLook" class="slim">套用外观</button
+            ><button id="saveLook" class="slim">保存外观</button><span class="sp"></span
+            ><button id="resetLook" class="slim plain">重置</button>
+          </div>
+          <input type="file" accept=".json" id="lookJson" hidden />
         </div>
         <div class="sub" id="status" role="status"></div>
       </aside>
@@ -272,7 +328,7 @@
         <button id="getGrid">下载去页眉分表</button><button id="promptCopy">复制提示词</button>
       </div>
       <textarea readonly id="promptText" hidden aria-label="提示词"></textarea>
-      <p>把图片和提示词发给你的 AI，再把返回的 JSON 粘贴到这里。工坊不会自动上传。</p>
+      <p>把 AI 返回的 JSON 粘贴到下方。</p>
       <textarea
         id="aiValue"
         placeholder='[{"rank":1,"name":"曲名","difficulty":"FTR"}]'
@@ -306,48 +362,34 @@
     </dialog>
     <dialog id="help">
       <form method="dialog" class="row">
-        <h2>使用帮助</h2>
+        <h2>帮助</h2>
         <span class="sp"></span><button class="slim plain">关闭 ×</button>
       </form>
       <details>
-        <summary>什么样的分表能用？</summary>
+        <summary>分表与素材</summary>
+        <p>使用 Yurisaki 5 × 10 完整原图，JPG、PNG 或 WebP，宽度至少 960 像素，最大 32 MB。</p>
         <p>
-          请用 Yurisaki 的 5 列 10 行完整原图，如 1920 × 1750 或 1280 × 1167。支持 JPG、PNG 和
-          WebP，宽度至少 960 像素，文件不超过 32 MB。
-        </p>
-        <p>
-          工坊裁出 50 张成绩卡，本地尝试识别部分曲名、定数、成绩和难度。点击「素材库」校对或用自己的
-          AI 补全。请检查首尾是否切边。暂不支持 B30、裁剪图或其他排版。
+          「素材库」按曲名或编号匹配，如 Testify [BYD
+          12].mp4、B50.mp4。请核对难度。缺素材可点「找缺的视频」。
         </p>
       </details>
       <details>
-        <summary>怎么配视频、选段和翻页？</summary>
+        <summary>选段与翻页</summary>
         <p>
-          点「素材库」选文件夹，按曲名和难度匹配，如 Testify [BYD 12].mp4。只有编号的 B50.mp4
-          也能用。未标难度请核对，重名或冲突可手选。点「找缺的视频」可以按曲名和难度去 B
-          站搜索，或复制提示词交给自己的
-          AI。换表会按曲名重配，重开页面需再选文件夹。浏览器无法播放时建议用 H.264 MP4。
-        </p>
-        <p>
-          拖动播放条，分别点「设为起点」和「设为终点」，也能直接填秒数。点「＋
-          加一页」继续写。相邻两页首尾时间相同就会连续播放。每首最多 20 页。
+          拖动进度条标记起止点，也可填秒数。相邻两页首尾时间相同，视频连续播放。每首最多 20 页。
         </p>
       </details>
       <details>
-        <summary>如何保存，下次接着做？</summary>
-        <p>
-          点「保存工程」下载
-          JSON。下次打开这个文件，再选一次视频。工程包含成绩卡、点评和时间，不含原视频。换表前记得保存。
-        </p>
-        <p>导入旧版逐曲工程时，先载入对应分表，再按排名导入旧 JSON。请确认两份排名一致。</p>
+        <summary>工程与外观</summary>
+        <p>工程保存成绩卡、外观、点评和时间。重开后请重新选视频。旧版逐曲工程需先导入对应分表。</p>
+        <p>外观文件只含全片配色、背景、头像、署名和徽章。PTT 可填数字或上传图片。</p>
       </details>
       <details>
-        <summary>怎么导出视频？</summary>
+        <summary>导出视频</summary>
         <p>
-          选好视频和起止时间，点右上角「导出」→「导出 MP4」。默认把已选片段按 B50 到 B1
-          合成一条视频。选「当前页」可只导出一段。
+          用桌面版 Chrome 或 Edge 选择「导出 MP4」。默认按 B50 到 B1
+          合成已选片段。可先试「当前页」。
         </p>
-        <p>建议用桌面版 Chrome 或 Edge。合成时不要关掉页面。打开旧工程后，请重新选择本机视频。</p>
       </details>
       <details id="mp4">
         <summary>浏览器无法导出时，怎么用备用合成器？</summary>
@@ -397,6 +439,7 @@
     <script src="media.js"></script>
     <script src="library.js"></script>
     <script src="search.js"></script>
+    <script src="appearance.js"></script>
     <script src="project.js"></script>
     <script src="export/images.js"></script>
     <script src="export/movie.js"></script>
