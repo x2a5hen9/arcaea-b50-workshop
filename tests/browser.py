@@ -127,6 +127,41 @@ def check_range(page):
     page.wait_for_function('video.readyState>=2')
 
 
+def check_home_replay(page):
+    # Use synthetic dates so a real player's screenshots never enter the fixtures.
+    page.evaluate("""async () => {
+      const c=document.createElement('canvas')
+      c.width=1920;c.height=1750
+      const files=new DataTransfer()
+      for(const day of [23,20,21,20]){
+        const ctx=c.getContext('2d')
+        ctx.fillStyle='rgb('+day+',20,30)'
+        ctx.fillRect(0,0,1920,1750)
+        const blob=await new Promise(resolve=>c.toBlob(resolve))
+        files.items.add(new File([blob],day+'.png',{type:'image/png'}))
+      }
+      const read=readStamp
+      readStamp=im=>{
+        const ctx=c.getContext('2d')
+        ctx.drawImage(im,0,0)
+        const day=ctx.getImageData(0,0,1,1).data[0]
+        return {date:'2026-12-'+day+'T16:00',ptt:day===23?'13.00005':'12.99993'}
+      }
+      try {
+        $('board').files=files.files
+        await $('board').onchange()
+      }finally{readStamp=read}
+    }""")
+    assert page.is_visible('#replayDialog')
+    assert '重复 1 张' in page.inner_text('#replayInfo')
+    assert page.evaluate('ending.enabled && hasReplay()')
+    assert page.evaluate('replayBoards().map(b=>b.stamp.date.slice(8,10))')==['20','21','23']
+    assert page.evaluate('onlyReplayPlan().pages[0].steps.at(-1).delta')==1
+    page.click('#playReplay')
+    page.wait_for_function("!!endingPreview")
+    page.evaluate("cancelPreview()")
+
+
 def check_replay(page):
     page.click('#lookTab')
     page.check('#endingOn')
@@ -146,7 +181,7 @@ def check_replay(page):
           date:'2024-10-'+day+'T16:00',ptt:'11.90000'
         }))
       }
-      replay.enabled=true;changeReplay();renderReplayList()
+      replay.enabled=true;editEnding();renderReplayList()
     }""")
     page.click('#sortBoards')
     assert page.evaluate("replay.items[0].stamp.date==='2024-10-11T16:00'")
@@ -464,6 +499,8 @@ def check(page, url, tmp):
     page.click('#discardDraft')
     page.wait_for_selector('#draftRow',state='hidden')
     assert not page.evaluate("accessDraft('get')")
+    assert page.evaluate("""layoutNote({text:'分'.repeat(16)+'FAR'}).lines.at(-1).map(c=>c[0]).join('') === 'FAR'""")
+    check_home_replay(page)
     assert not errors, errors
     print('OK:', url.name)
 

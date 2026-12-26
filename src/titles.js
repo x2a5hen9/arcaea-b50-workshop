@@ -12,7 +12,7 @@ function titleGlow(x, y, r, color) {
   g.fillStyle = light;
   g.fillRect(x - r, y - r, 2 * r, 2 * r);
 }
-function titleBackground(accent) {
+function titleBackground(accent, replaySky = false) {
   const c = document.createElement('canvas');
   c.width = 1920;
   c.height = 1080;
@@ -21,31 +21,54 @@ function titleBackground(accent) {
     g = c.getContext('2d');
     g.fillStyle = gradient('#090e22', '#1d153a');
     g.fillRect(0, 0, 1920, 1080);
+    if (replaySky) {
+      g.fillStyle = '#06051ad0';
+      g.fillRect(0, 0, 1920, 1080);
+    }
     if (look.Bg) {
       g.globalAlpha = (0.29 * look.opacity) / 100;
       g.drawImage(look.Bg, 0, 0);
       g.globalAlpha = 1;
     }
-    titleGlow(1630, 10, 1070, accent + '45');
-    titleGlow(10, 1030, 920, '#3978c548');
-    titleGlow(1220, 1090, 910, '#924fde45');
-    for (let i = -6; i < 18; i++) {
-      const x = i * 172;
-      line(x, 0, x - 1080, 1080, '#ecf4ff0c');
-      line(x - 900, 0, x + 180, 1080, '#ecf4ff0a');
-    }
-    for (let i = 0; i < 9; i++) {
-      const x = 840 + i * i * 16;
-      poly(
-        [
-          [x, 0],
-          [x + 19 + i * 12, 0],
-          [x - 565, 1080],
-          [x - 595, 1080],
-        ],
-        '#edecff06',
-      );
-      line(x, 0, x - 595, 1080, '#ffffff0e');
+    if (replaySky) {
+      for (const [x, y, color] of [
+        [1630, 158, look.palette < 0 ? '#8535fd' : accent],
+        [222, 830, '#1dabdf'],
+      ]) {
+        titleGlow(x, y, 630, color + '42');
+        for (let i = 1; i <= 160; i++) {
+          const u = Math.sin(i * 1.38) * i * 2.5;
+          titleGlow(
+            x + u,
+            y - u * 0.48 + Math.cos(i * 2.35) * i,
+            35 + ((i * 37) % 135),
+            color + '0a',
+          );
+        }
+      }
+      for (let x = 0; x < 3000; x += 173) line(x, 0, x - 924, 1080, '#ffffff16');
+    } else {
+      titleGlow(1630, 10, 1070, accent + '45');
+      titleGlow(10, 1030, 920, '#3978c548');
+      titleGlow(1220, 1090, 910, '#924fde45');
+      for (let i = -6; i < 18; i++) {
+        const x = i * 172;
+        line(x, 0, x - 1080, 1080, '#ecf4ff0c');
+        line(x - 900, 0, x + 180, 1080, '#ecf4ff0a');
+      }
+      for (let i = 0; i < 9; i++) {
+        const x = 840 + i * i * 16;
+        poly(
+          [
+            [x, 0],
+            [x + 19 + i * 12, 0],
+            [x - 565, 1080],
+            [x - 595, 1080],
+          ],
+          '#edecff06',
+        );
+        line(x, 0, x - 595, 1080, '#ffffff0e');
+      }
     }
     for (let i = 0; i < 300; i++) {
       const x = (i * 977 + 13 * i * i) % 1920,

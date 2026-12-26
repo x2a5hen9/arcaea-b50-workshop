@@ -24,6 +24,9 @@ async function decodeBoard(file) {
 async function importBoard(file) {
   if (busy) return;
   const im = await decodeBoard(file);
+  return startBoard(im);
+}
+async function startBoard(im, history = []) {
   const { width: w, height: h } = im;
   const format = boardFormat(w, h);
   if ((dirty || atlas) && !confirm('换表会清空逐曲内容、回溯和片尾，保留全片外观。继续吗？'))
@@ -35,7 +38,9 @@ async function importBoard(file) {
   showMovie();
   atlas = a;
   replay = blankReplay(readStamp(im));
-  setEnding();
+  replay.items = history;
+  replay.enabled = history.length > 0;
+  setEnding(readEnding({ enabled: replay.enabled }));
   tracks = recognize(atlas).map((meta) => ({ ...clean(), meta }));
   resetMatches();
   switchEditor(false);
@@ -45,7 +50,15 @@ async function importBoard(file) {
   $('status').textContent = '';
   await reuseVideos();
 }
-pick('import', 'board', importBoard);
+async function importBoards(files) {
+  if (!files.length || busy) return;
+  if (files.length === 1) return importBoard(files[0]);
+  if (document.body.classList.contains('home')) return addBoards(files, true);
+  if (!atlas) throw Error('请先选择一张当前分表');
+  manageReplay();
+  return addBoards(files);
+}
+pick('import', 'board', (_, files) => importBoards(files));
 window.ondragover = (e) => e.preventDefault();
 window.ondrop = async (e) => {
   e.preventDefault();
@@ -60,7 +73,7 @@ window.ondrop = async (e) => {
       if (atlas && [...e.dataTransfer.files].some(isVideo)) {
         await ingest([...e.dataTransfer.files]);
         if (!$('library').open) openLibrary();
-      } else await importBoard(e.dataTransfer.files[0]);
+      } else await importBoards([...e.dataTransfer.files]);
     } catch (err) {
       msg(err.message);
     }

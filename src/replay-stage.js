@@ -25,116 +25,225 @@ function replayPlan(boards, seconds) {
       .sort((i, j) => priority(moves[i], i) - priority(moves[j], j));
     return { board, prev, moves, lost, order };
   });
+  for (const [i, step] of steps.entries()) {
+    step.floor = replayFloor(step.board, steps[i - 1], step.moves[49]?.from);
+    const current = badgeUnits(step.board.stamp.ptt),
+      last = badgeUnits(step.prev?.stamp.ptt);
+    step.delta = current != null && last != null ? current - last : 0;
+  }
   return { key: 'replay', offset: 0, n: n * steps.length + FPS * 2, interval: n, steps };
 }
-function replayCard(sheet, rank, x, y, glow, alpha) {
+
+function replayCard(sheet, rank, x, y, glow, alpha, rim = 1) {
   if (alpha <= 0) return;
   g.save();
   g.globalAlpha = alpha;
-  if (glow) {
-    g.shadowBlur = 17;
-    g.shadowColor = glow;
-    g.strokeStyle = glow;
-    g.lineWidth = 4;
-    g.beginPath();
-    g.roundRect(x - 1, y - 1, 301, 90, 7);
+  const w = 281,
+    h = 83;
+  g.beginPath();
+  g.roundRect(x, y, w, h, 6);
+  if (glow || rank < 10) {
+    g.globalAlpha *= rim;
+    g.lineWidth = glow ? 5 : 3;
+    g.strokeStyle = glow || '#ffe1a8';
+    if (glow) {
+      g.shadowBlur = 13;
+      g.shadowColor = glow;
+    }
     g.stroke();
     g.shadowBlur = 0;
+    g.globalAlpha = alpha;
   }
-  g.drawImage(sheet, (rank % 5) * 340, Math.floor(rank / 5) * 100, 340, 100, x, y, 299, 88);
+  g.clip();
+  g.drawImage(sheet, (rank % 5) * 340, Math.floor(rank / 5) * 100, 340, 100, x, y, w, h);
   g.restore();
 }
-function replayHeader(board, prev, t, accent) {
-  const stamp = board.stamp;
-  const x = 910;
-  const glow = '#8ceafa';
-  const delta = prev?.stamp.ptt && stamp.ptt ? Number(stamp.ptt) - Number(prev.stamp.ptt) : 0;
-  const change = prev && prev.stamp.ptt !== stamp.ptt;
-  const value = change && t < 0.5 ? prev.stamp.ptt : stamp.ptt;
-  const pink = Number(value) >= 13;
-  const tint = pink ? '#ff94c1' : accent;
-  const tag = pink ? '#84264e' : '#453269';
-  titleGlow(x, 63, 180, tint + '3a');
+function replayPlate(delta, t) {
   g.save();
-  g.translate(x, 50);
-  g.scale(1.65, 1);
-  diamond(0, 0, 71, tint + '88');
-  diamond(0, 0, 69, tag);
-  diamond(0, 0, 63, tint + 'aa');
-  diamond(0, 0, 61, tag);
-  g.restore();
-  const plate = g.createLinearGradient(x - 116, 0, x + 116, 0);
-  plate.addColorStop(0, tag);
-  plate.addColorStop(0.5, '#160d29');
-  plate.addColorStop(1, tag);
-  box(x - 119, 36, 238, 58, tint + 'bf', 15);
-  box(x - 117, 37, 234, 56, plate, 14);
+  g.translate(1067, 36);
+  const edge = delta > 0 ? '#42f2ff' : delta < 0 ? '#ffa5c0' : '#ad8cae';
+  const plate = g.createLinearGradient(0, -50, 0, 97);
+  plate.addColorStop(0, '#251e37');
+  plate.addColorStop(0.4, '#24152e');
+  plate.addColorStop(0.41, delta > 0 ? '#103343' : delta < 0 ? '#602138' : '#483052');
+  plate.addColorStop(1, delta > 0 ? '#056073' : delta < 0 ? '#8f355d' : '#624268');
+  g.shadowBlur = 10;
+  g.shadowColor = '#0a042d88';
+  diamond(0, 0, 99, '#fffaff');
+  g.shadowBlur = 0;
+  diamond(0, 0, 97, edge);
+  diamond(0, 0, 94, plate);
   g.save();
-  g.globalAlpha = change ? 0.15 + 0.85 * Math.abs(1 - 2 * t) : 1;
-  text(value || 'B50', x, 80, 42, '#fffaff', 'center', false, 192);
+  g.clip();
+  for (let i = -2; i < 4; i++) line(i * 34, 13, i * 34 - 68, 100, '#ffffff0c', 13);
   g.restore();
-  text('P O T E N T I A L', x, 28, 16, '#fbeaff', 'center');
+  g.shadowBlur = 4;
+  g.shadowColor = '#fefbff80';
+  text('POTENTIAL', 0, -1, 27, '#fff', 'center');
+  g.shadowColor = edge;
   if (delta) {
-    g.save();
-    g.globalAlpha = t;
-    text(
-      (delta > 0 ? '+' : '−') + Math.abs(delta).toFixed(5),
-      1114,
-      78 - 8 * t,
-      30,
-      delta > 0 ? glow : '#ffb7c7',
-      'center',
-    );
-    g.restore();
+    const v = (Math.abs(delta) / 1000).toFixed(3);
+    font(32, true);
+    const start = -Math.min(102, g.measureText(v).width) / 2 - 12;
+    const y = 51 + 7 * (1 - t);
+    line(start, y - 11, start + 16, y - 11, 'white', 3.5);
+    if (delta > 0) line(start + 8, y - 19, start + 8, y - 3, 'white', 3.5);
+    text(v, start + 21, y, 32, '#fff', 'left', true, 102);
+  } else text('-KEEP-', 0, 48, 30, '#fff', 'center');
+  g.restore();
+}
+function replayHeader(step, before, t, signature) {
+  const current = step.board.stamp,
+    old = before?.board.stamp;
+  const a = badgeUnits(old?.ptt),
+    b = badgeUnits(current.ptt);
+  const shown = before && t < 0.5 ? before : step;
+  const { stamp } = shown.board;
+  const units = badgeUnits(stamp.ptt);
+  const delta = step.delta;
+  const strip = g.createLinearGradient(0, 0, 1920, 0);
+  strip.addColorStop(0, '#f6f5fa');
+  strip.addColorStop(0.42, '#dce7f5');
+  strip.addColorStop(0.63, '#f1effb');
+  strip.addColorStop(1, '#e7e4f6');
+  g.save();
+  g.shadowColor = '#0802219c';
+  g.shadowBlur = 14;
+  g.fillStyle = strip;
+  g.fillRect(0, 0, 1920, 77);
+  g.shadowBlur = 0;
+  for (let x = -150; x < 2100; x += 78) {
+    line(x, 0, x + 139, 77, '#58477011');
+    line(x, 77, x + 139, 0, '#58477011');
+  }
+  text('Player Bests', 49, 52, 40, '#201d35');
+  for (let i = 0; i < 3; i++) {
+    const x = 440 + i * 11;
+    line(x, 49, x + 51, -2, '#618b9d62', 5);
+    line(x - 2, 47, x + 28, 77, '#618b9d62', 5);
   }
   text(
-    stamp.date ? stamp.date.replaceAll('-', '.').replace('T', '   ') : 'PLAYER BESTS',
-    164,
-    80,
-    36,
-    '#f6f6ff',
-    'left',
+    signature || stamp.date?.slice(0, 10).replaceAll('-', '.') || 'B E S T   5 0',
+    look.Avatar ? 791 : 838,
+    52,
+    32,
+    '#29475e',
+    'right',
     false,
-    490,
+    320,
   );
-  for (const [k, label, pos] of [
-    ['b10', 'B10 平均', 1402],
-    ['b50', 'B50 平均', 1640],
-  ]) {
-    const v = stamp[k];
-    if (!v) continue;
-    text(label, pos, 43, 22, accent, 'center');
-    text(v, pos, 88, 38, '#fffaff', 'center');
+  const stats = [
+    ['B10 均值', stamp.b10, '#815127'],
+    ['B50 均值', stamp.b50, '#403155'],
+    ['B50 地板', shown.floor?.toFixed(4), '#155b74'],
+  ];
+  for (const [i, [label, v, c]] of stats.entries()) {
+    const x = 1296 + 225 * i;
+    text(label, x, 26, 19, c, 'center');
+    text(v || '—', x, 63, 33, '#18162d', 'center');
+    if (i) {
+      line(x - 104, 10, x - 119, 67, '#79748c50');
+      diamond(x - 112, 39, 3.2, '#877c99');
+    }
   }
+  if (look.Avatar) {
+    g.save();
+    g.shadowColor = '#2719349a';
+    g.shadowBlur = 9;
+    diamond(880, 46, 74, '#473853');
+    g.shadowBlur = 0;
+    diamond(880, 46, 72, 'white');
+    g.clip();
+    g.drawImage(look.Avatar, 808, -26, 144, 144);
+    g.restore();
+  }
+  replayPlate(shown.delta, shown === before ? 1 : t);
+  if (units != null) {
+    const x = look.Avatar ? 935 : 916,
+      y = look.Avatar ? 85 : 65;
+    g.save();
+    g.translate(x, y);
+    if (delta) g.globalAlpha = 1 - 0.58 * Math.sin(Math.PI * t);
+    const scale = look.Avatar ? 0.82 : 1.05;
+    g.scale(scale, scale);
+    drawPtt(0, 0, (units / 1000).toFixed(3), '#1f405a', '#65c9df');
+    g.restore();
+    if (a != null && a < 13000 && b >= 13000 && t > 0.4 && t < 1) {
+      const f = (t - 0.4) / 0.6;
+      g.save();
+      g.globalAlpha = Math.sin(Math.PI * f);
+      titleGlow(x, y, 97, '#ff98c6d9');
+      g.translate(x, y);
+      g.scale(1 + f * 5, 0.16);
+      titleGlow(0, 0, 51, '#ffffff');
+      g.restore();
+    }
+  }
+  if (stamp.ptt) {
+    text('MAX PTT', 1189, 120, 20, '#c6c8ea');
+    text(stamp.ptt, 1313, 121, 26, '#fff');
+  }
+  if (signature && stamp.date) {
+    const [day, time] = stamp.date.split('T');
+    text(day.replaceAll('-', '.'), 1640, 121, 26, '#fff');
+    text(time, 1810, 120, 21, '#ccc9ea');
+  }
+  g.restore();
 }
-function drawReplay(plan, frame, accent) {
+
+function replayDates(steps, index, t, accent) {
+  const n = Math.max(1, steps.length - 1),
+    x = (i) => 64 + (1792 * i) / n;
+  const cursor = x(index + t - 1),
+    y = 1026;
+  const done = g.createLinearGradient(64, 0, 1856, 0);
+  done.addColorStop(0, '#82ecff');
+  done.addColorStop(1, accent);
+  line(64, y, 1856, y, '#b6a7cc77', 2);
+  line(64, y, cursor, y, done, 2.5);
+  const marks = new Set(
+    Array.from({ length: Math.min(n, 10) + 1 }, (_, i) => Math.round((i * n) / Math.min(n, 10))),
+  );
+  for (const [i, { board }] of steps.entries()) {
+    const hit = x(i) <= cursor;
+    diamond(x(i), y, marks.has(i) ? 4 : 2.5, hit ? '#fff' : '#948cac');
+    if (marks.has(i) && board.stamp.date)
+      text(
+        board.stamp.date.slice(5, 10).replace('-', '.'),
+        x(i),
+        1061,
+        20,
+        hit ? '#ebe8ff' : '#aaa7c9',
+        'center',
+      );
+  }
+  diamond(cursor, y, 8, '#fff');
+}
+function drawReplay(plan, frame, accent, signature) {
   const index = Math.min(plan.steps.length - 1, Math.floor(frame / plan.interval));
-  const { board, prev, moves, lost, order } = plan.steps[index];
+  const step = plan.steps[index],
+    before = plan.steps[index - 1];
+  const { board, prev, moves, lost, order } = step;
   const local = frame - index * plan.interval;
   const t = prev ? easeTitle(local / Math.min(53, plan.interval * 0.49)) : 1;
-  const px = (i) => 156 + (i % 5) * 327,
-    py = (i) => 131 + Math.floor(i / 5) * 93;
+  const px = (i) => 172 + (i % 5) * 324,
+    py = (i) => 142 + Math.round(Math.floor(i / 5) * 86.5);
+  const highlight = ({ kind }) =>
+    kind === 'entry' ? '#7df0ff' : kind === 'best' ? '#f298ff' : null;
   g.save();
-  replayHeader(board, prev, t, accent);
-  for (const i of lost) replayCard(prev.sheet, i, px(i), py(i) + 28 * t, null, 1 - t);
+  replayHeader(step, before, t, signature);
+  for (const i of lost)
+    replayCard(prev.sheet, i, px(i), py(i) + 28 * t, highlight(before.moves[i]), 1 - t);
   for (const i of order) {
-    const { from, kind } = moves[i];
-    const entry = from === -1;
-    const focus = kind === 'entry' ? '#7df0ff' : kind === 'best' ? '#f298ff' : null;
+    const { from } = moves[i],
+      entry = from === -1;
     const x = entry ? px(i) : px(from) + (px(i) - px(from)) * t;
     const y = entry ? py(i) + 32 * (1 - t) : py(from) + (py(i) - py(from)) * t;
-    if (prev && !entry && t < 1) replayCard(prev.sheet, from, x, y, null, 1);
     const a = entry ? easeTitle(t) : easeTitle((t - 0.28) / 0.72);
-    replayCard(board.sheet, i, x, y, focus, a);
+    if (prev && !entry && a < 1)
+      replayCard(prev.sheet, from, x, y, highlight(before.moves[from]), 1, 1 - a);
+    replayCard(board.sheet, i, x, y, highlight(moves[i]), a);
   }
-  const end = 1762;
-  line(157, 1068, end, 1068, '#ffffff45', 1.5);
-  const k = (index + t - 1) / Math.max(1, plan.steps.length - 1);
-  line(157, 1068, 157 + (end - 157) * k, 1068, accent, 2);
-  for (let i = 0; i < plan.steps.length; i++) {
-    const x = 157 + ((end - 157) * i) / Math.max(1, plan.steps.length - 1);
-    diamond(x, 1068, 4, i <= index ? accent : '#817799');
-  }
-  diamond(157 + (end - 157) * k, 1068, 8, '#ffffff');
+  replayDates(plan.steps, index, t, accent);
   g.restore();
 }

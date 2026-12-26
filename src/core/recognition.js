@@ -90,12 +90,15 @@ function readScore(digits) {
     ? s
     : null;
 }
+function readConstant(c) {
+  return c[1] < 7.2 && c[1] < 0.95 * c[2] ? Number(c[0]) : null;
+}
 function recognize(canvas) {
   return readFeatures(canvas).map((o) => {
     const [t, c, ...digits] = predict(o);
     const validLabel = t[1] < 2.1 && t[1] < 0.53 * t[2] && !t[0].includes('…');
     const name = validLabel ? t[0] : '';
-    const constant = c[1] < 7.2 && c[1] < 0.95 * c[2] ? Number(c[0]) : null;
+    const constant = readConstant(c);
     const score = readScore(digits);
     return { name, difficulty: o.difficulty, constant, score, ptt: estimatePtt(constant, score) };
   });

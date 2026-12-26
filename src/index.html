@@ -14,18 +14,19 @@
       ><button class="editOnly" id="openAgain">打开工程</button>
       <button id="save" class="editOnly" title="下载可继续编辑的 JSON 文件">保存工程</button
       ><button id="export" class="editOnly main">导出</button>
-      <input type="file" accept="image/png,image/jpeg,image/webp" id="board" hidden /><input
+      <input
         type="file"
-        accept=".json"
-        id="project"
+        accept="image/png,image/jpeg,image/webp"
+        id="board"
+        multiple
         hidden
-      />
+      /><input type="file" accept=".json" id="project" hidden />
     </header>
     <div id="welcome">
       <div class="intro">
         <span class="eyebrow">ARCAEA　 /　 B50</span>
         <h1>制作你的<br />逐曲分析视频</h1>
-        <p>导入分表，选一段谱面，写下你的打法。</p>
+        <p>一张做逐曲分析，多张做分表回溯。</p>
         <button class="main" id="import">导入分表</button>
         <small>支持拖入 Yurisaki 5 × 10 原图</small>
         <div class="row" id="draftRow" hidden>
@@ -235,7 +236,7 @@
           <div id="endingPanel" hidden>
             <div id="replayRow" class="row" hidden>
               <label><input type="checkbox" id="replayOn" />分表回溯</label>
-              <button id="manageReplay" class="slim plain">添加历史分表</button>
+              <button id="manageReplay" class="slim plain">添加旧表</button>
             </div>
             <div class="editorSwitch" id="endingTabs" role="group" aria-label="片尾内容">
               <button data-section="sources">素材来源</button>
@@ -508,9 +509,7 @@
           本机浏览器保留一份草稿。换设备前请保存工程，重开后重新选视频。旧版逐曲工程需先导入对应分表。
         </p>
         <p>「外观」可开启片头、章节转场和片尾。每十首一章，跳过空章。</p>
-        <p>
-          「片尾 → 分表回溯」批量添加旧表，当前分表放在最后。点曲绘从该表预览，时间和数值可修改。
-        </p>
+        <p>首页多选分表即可回溯，点曲绘从该表预览。</p>
         <p>片尾自动分页。可选本地音乐，重开工程需重选。</p>
         <p>外观文件可复用配色、图片、署名、PTT 和片头设置。</p>
       </details>

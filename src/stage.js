@@ -1,6 +1,6 @@
 'use strict';
 const palettes = [
-  ['#e7f0f6', '#d9d4e9', '#194f69', '#298fa8', '#16243a', '#ffffff'],
+  ['#e8f2f7', '#d6d0e5', '#493656', '#82619b', '#352b47', '#ffffff'],
   ['#c9e6f0', '#7b89b0', '#174364', '#135c81', '#111d3b', '#f5fbff'],
   ['#f5dde8', '#a784aa', '#562a56', '#953c72', '#421d3a', '#fff7fb'],
   ['#512040', '#aa385a', '#591234', '#ffadc8', '#fff6fb', '#260e24'],
@@ -100,19 +100,29 @@ function layoutNote(page, size = 32) {
   for (const part of s.split(/(\*\*[^*\n]+\*\*)/g)) {
     const b = part.startsWith('**') && part.endsWith('**') && part.length > 4;
     font(size, b);
-    for (const ch of b ? part.slice(2, -2) : part) {
-      if (ch === '\n') {
-        lines.push([]);
-        width = 0;
-        continue;
+    const raw = b ? part.slice(2, -2) : part;
+    for (const token of raw.match(/[A-Za-z0-9]+(?:[.:'_-][A-Za-z0-9]+)*|[\s\S]/gu) || []) {
+      if (token.length > 1 && width > 0) {
+        const word = Array.from(token).reduce((sum, ch) => sum + g.measureText(ch).width, 0);
+        if (word <= 550 && width + word > 550) {
+          lines.push([]);
+          width = 0;
+        }
       }
-      const w = g.measureText(ch).width;
-      if ((width + w > 550 && !/[，。！？、；：）”]/.test(ch)) || width + w > 580) {
-        lines.push([]);
-        width = 0;
+      for (const ch of token) {
+        if (ch === '\n') {
+          lines.push([]);
+          width = 0;
+          continue;
+        }
+        const w = g.measureText(ch).width;
+        if ((width + w > 550 && !/[，。！？、；：）”]/.test(ch)) || width + w > 580) {
+          lines.push([]);
+          width = 0;
+        }
+        lines.at(-1).push([ch, width, b]);
+        width += w;
       }
-      lines.at(-1).push([ch, width, b]);
-      width += w;
     }
   }
   if (lines.length > 9 && size === 32) return layoutNote(page, 30);
@@ -235,61 +245,105 @@ function drawPlayer(ink, paper, d, m) {
   if (look.Badge) g.drawImage(look.Badge, x - 5, 0, 156, 104);
   else if (look.ptt) drawPtt(x + 73, 46, look.ptt, d, m);
 }
+// A common baseline keeps the fractional digits steady during a rating change.
+const ratingGlyphs = [
+  'M4 0H10Q14 0 14 4V16Q14 20 10 20H4Q0 20 0 16V4Q0 0 4 0Z',
+  'M0 3L6 0V20',
+  'M0 0H10Q14 0 14 4V6Q14 10 10 10H4Q0 10 0 14V20H14',
+  'M0 0H10Q14 0 14 4V6Q14 10 10 10H3M10 10Q14 10 14 14V16Q14 20 10 20H0',
+  'M11 20V0H9L0 13V14H15',
+  'M14 0H0V10H10Q14 10 14 14V16Q14 20 10 20H0',
+  'M13 0H4Q0 0 0 4V16Q0 20 4 20H10Q14 20 14 16V14Q14 10 10 10H0',
+  'M0 0H14V2L5 20',
+  'M4 10Q0 10 0 6V4Q0 0 4 0H10Q14 0 14 4V6Q14 10 10 10H4Q0 10 0 14V16Q0 20 4 20H10Q14 20 14 16V14Q14 10 10 10',
+  'M1 20H10Q14 20 14 16V4Q14 0 10 0H4Q0 0 0 4V6Q0 10 4 10H14',
+].map((path) => new Path2D(path));
 function drawPtt(x, y, value, d, m) {
   const n = Number(value),
     count = n >= 13 ? 3 : n >= 12.5 ? 2 : n >= 12 ? 1 : 0;
-  const base = count === 3 ? '#6c0b36' : count ? '#401851' : d;
-  const glint = count === 3 ? '#f25b92' : count ? '#c383df' : m;
+  const base = count === 3 ? '#68082e' : count ? '#372139' : d;
+  const glint = count === 3 ? '#ff467a' : count ? '#bf589d' : m;
   g.save();
   g.translate(x, y);
-  const shine = g.createLinearGradient(-30, -45, 28, 43);
-  shine.addColorStop(0, glint);
-  shine.addColorStop(0.48, base);
-  shine.addColorStop(1, glint);
-  g.shadowBlur = 11;
-  g.shadowColor = base + '80';
-  diamond(0, 5, 50, shine);
+  titleGlow(0, 6, 65, glint + 'dc');
+  const shine = g.createLinearGradient(0, -47, 0, 48);
+  shine.addColorStop(0, base);
+  shine.addColorStop(0.5, glint);
+  shine.addColorStop(1, base);
+  g.save();
+  g.beginPath();
+  g.rect(-60, -50, 120, 79);
+  g.clip();
+  diamond(0, 2, 50, shine);
+  diamond(0, 2, 46, '#ffebf9');
+  diamond(0, 2, 43, shine);
+  diamond(0, 2, 39, '#ffe8fb');
+  diamond(0, 2, 37, shine);
+  g.beginPath();
+  g.arc(0, 2, 24, 0, Math.PI * 2);
+  g.fillStyle = '#fff4fb';
+  g.fill();
+  g.restore();
+  for (const side of [-1, 1]) {
+    g.save();
+    g.scale(side, 1);
+    poly(
+      [
+        [0, 24],
+        [58, 19],
+        [40, 30],
+        [0, 33],
+      ],
+      shine,
+    );
+    poly(
+      [
+        [0, 30],
+        [52, 28],
+        [35, 33],
+      ],
+      '#fff2ffbd',
+    );
+    g.restore();
+  }
+  const run = new Path2D();
+  let cursor = 0;
+  for (const [i, ch] of Array.from(value).entries()) {
+    if (ch === '.') {
+      run.rect(cursor + 1, -1, 1, 1);
+      cursor += 9;
+      continue;
+    }
+    const scale = i < value.indexOf('.') ? 1.38 : 1.04;
+    run.addPath(ratingGlyphs[ch], new DOMMatrix([scale, 0, 0, scale, cursor, -20 * scale]));
+    cursor += (ch === '1' ? 6 : 14) * scale + 7;
+  }
+  g.save();
+  g.translate(-(cursor - 7) / 2, 12);
+  g.lineJoin = 'round';
+  g.lineCap = 'square';
+  g.shadowBlur = 7;
+  g.shadowColor = base;
+  g.strokeStyle = base;
+  g.lineWidth = 13;
+  g.stroke(run);
   g.shadowBlur = 0;
-  diamond(0, 5, 45, '#ffffffb0');
-  diamond(0, 5, 43, shine);
-  const rim = [
-    [-77, 0],
-    [-59, -25],
-    [59, -25],
-    [77, 0],
-    [59, 25],
-    [-59, 25],
-  ];
-  poly(rim, '#fff');
-  g.scale(0.975, 0.94);
-  poly(rim, base);
-  poly(
-    [
-      [-76, 0],
-      [-59, -24],
-      [58, -24],
-      [68, -9],
-      [-69, 9],
-    ],
-    '#ffffff1c',
-  );
-  text(value, 0, 13, 37, '#fff', 'center', true, 122);
+  g.strokeStyle = 'white';
+  g.lineWidth = 3.8;
+  g.stroke(run);
+  g.restore();
   for (let i = 0; i < count; i++) {
-    const sx = (i - (count - 1) / 2) * 22;
-    const pts = Array.from({ length: 10 }, (_, j) => {
-      const a = (Math.PI * j) / 5,
-        r = j % 2 ? 4.5 : 10.5;
-      return [sx + Math.sin(a) * r, 36 - Math.cos(a) * r];
-    });
-    g.shadowColor = base;
-    g.shadowBlur = 6;
-    g.strokeStyle = base;
-    g.lineWidth = 2;
-    poly(pts, glint);
-    g.stroke();
+    const sx = (i - (count - 1) / 2) * 19;
     g.shadowColor = glint;
-    g.shadowBlur = 4;
-    poly(pts, 'white');
+    g.shadowBlur = 9;
+    poly(
+      Array.from({ length: 10 }, (_, j) => {
+        const a = (Math.PI * j) / 5,
+          r = j % 2 ? 3.9 : 9;
+        return [sx + Math.sin(a) * r, 34 - Math.cos(a) * r];
+      }),
+      '#fff',
+    );
   }
   g.restore();
 }
@@ -323,10 +377,25 @@ function draw(r = rank, j = pg, live = true) {
     g.drawImage(look.Bg, 0, 0);
     g.restore();
   }
+  const dark = theme >= 3;
+  titleGlow(1740, 230, 730, dark ? (theme === 4 ? '#863cff72' : '#fa558659') : '#fffefaac');
+  titleGlow(20, 870, 590, dark ? '#4374f844' : '#c3f3ff90');
+  g.save();
+  g.shadowBlur = 15;
+  g.shadowColor = '#1d0e344d';
   g.fillStyle = paper + 'e6';
   g.fillRect(0, 0, 1920, 90);
-  line(0, 89, 1920, 89, m + '88', 2);
-  text('Player Bests', 58, 60, 44, ink);
+  g.restore();
+  for (let x = -180; x < 2100; x += 96) {
+    line(x, 0, x + 156, 90, ink + '0f');
+    line(x, 90, x + 156, 0, ink + '0f');
+  }
+  line(0, 89, 1920, 89, m + '77', 1);
+  text('Player Bests', 46, 59, 39, ink);
+  const ribbon = g.createLinearGradient(336, 0, 494, 90);
+  ribbon.addColorStop(0, d);
+  ribbon.addColorStop(0.57, theme === 4 ? '#583786' : theme === 3 ? '#9e4264' : m);
+  ribbon.addColorStop(1, d);
   poly(
     [
       [345, 0],
@@ -334,9 +403,10 @@ function draw(r = rank, j = pg, live = true) {
       [485, 90],
       [290, 90],
     ],
-    d,
+    ribbon,
   );
-  text('B' + r, 414, 62, 46, 'white', 'center', true);
+  for (const offset of [-9, 203]) line(345 + offset, 0, 290 + offset, 90, m + 'a0', 2);
+  text('B' + r, 414, 60, 41, 'white', 'center', true);
   drawPlayer(ink, paper, d, m);
   for (let i = 0; i < 50; i++) {
     let x = 1310 + 6.45 * i;
@@ -352,7 +422,15 @@ function draw(r = rank, j = pg, live = true) {
   }
   text('CHAPTER  ' + chapterNames[ch], 1860, 56, 28, ink, 'right', true);
   // Exact transparent footage aperture, using integer coordinates.
-  box(48, Y - 12, 1144, height + 24, paper + 'ae', 12);
+  g.save();
+  g.shadowColor = '#0f072c57';
+  g.shadowBlur = 23;
+  g.shadowOffsetY = 6;
+  box(48, Y - 12, 1144, height + 24, paper + 'ce', 12);
+  g.restore();
+  g.strokeStyle = '#ffffffec';
+  g.lineWidth = 3;
+  g.strokeRect(54, Y - 6, 1132, height + 12);
   for (let i of [0, 1])
     for (let k of [0, 1]) {
       let x = i ? 1192 : 48,
@@ -363,8 +441,10 @@ function draw(r = rank, j = pg, live = true) {
           [x + (i ? -32 : 32), y],
           [x, y + (k ? -32 : 32)],
         ],
-        m,
+        dark ? '#e2d3ff' : '#84acbc',
       );
+      line(x + (i ? -34 : 34), y, x + (i ? -92 : 92), y, '#ffffffee', 3);
+      line(x, y + (k ? -34 : 34), x, y + (k ? -92 : 92), '#ffffffee', 3);
     }
   g.clearRect(60, Y, 1120, height);
   if (live && !atlas && video.hidden) demoScene(Y, height);
@@ -378,7 +458,21 @@ function draw(r = rank, j = pg, live = true) {
       video.videoHeight * z,
     );
   }
-  box(1214, 128, 662, 213, d + 'e8');
+  const panelHeight = row.rating || row.date ? 532 : 642;
+  const glass = g.createLinearGradient(1214, 340, 1876, 950);
+  glass.addColorStop(0, paper + 'f7');
+  glass.addColorStop(0.52, dark ? '#14102ce6' : '#faf8ffea');
+  glass.addColorStop(1, paper + 'f9');
+  g.save();
+  g.shadowColor = '#0a002d47';
+  g.shadowBlur = 18;
+  g.shadowOffsetY = 6;
+  box(1214, 130, 662, 209, ribbon, 18);
+  box(1214, 362, 662, panelHeight, glass, 23);
+  if (row.rating || row.date) box(1214, 914, 662, 90, glass, 18);
+  g.restore();
+  line(1232, 130, 1876, 130, '#ffffffbb', 2);
+  line(1215, 339, 1858, 339, m, 3);
   if (atlas)
     g.drawImage(
       atlas,
@@ -392,16 +486,32 @@ function draw(r = rank, j = pg, live = true) {
       190,
     );
   else sample(r, 1222, 139);
-  box(1214, 362, 662, row.rating || row.date ? 532 : 642, paper + 'f3', 23);
-  diamond(1269, 417, 8, m);
-  text('逐曲锐评', 1296, 428, 32, ink, 'left', true);
-  text(pad(j + 1) + '  /  ' + pad(row.pages.length), 1824, 426, 24, m, 'right');
-  line(1260, 455, 1830, 455, m + '55', 2);
+  g.save();
+  g.beginPath();
+  g.rect(1215, 365, 660, panelHeight - 7);
+  g.clip();
+  for (let i = -1; i < 8; i++) {
+    const x = 1170 + i * 118;
+    line(x, 362, x + 165, 478, m + '13');
+    line(x, 362, x - 165, 478, m + '13');
+    line(x, 362 + panelHeight, x + 133, 268 + panelHeight, m + '16');
+    line(x, 362 + panelHeight, x - 133, 268 + panelHeight, m + '16');
+  }
+  g.restore();
+  diamond(1269, 417, 10, m);
+  diamond(1269, 417, 5, paper);
+  line(1296, 417, 1644, 417, m + '65', 1.5);
+  diamond(1644, 417, 3, m);
+  text(pad(j + 1) + '  /  ' + pad(row.pages.length), 1824, 426, 24, ink, 'right');
+  line(1214, panelHeight + 358, 1856, panelHeight + 358, gradient('#7ae0ff', m), 4);
   const n = note(row.pages[j], ink, m);
-  if (row.rating || row.date) box(1214, 914, 662, 90, paper + 'e8');
+  if (row.rating && row.date) {
+    line(1586, 926, 1567, 990, m + '56', 1.5);
+    diamond(1577, 958, 6, m);
+  }
   if (row.rating) {
-    text('推荐', 1246, 969, 25, ink);
-    for (let i = 0; i < 5; i++) text(i < row.rating ? '★' : '☆', 1325 + 39 * i, 970, 34, m);
+    text('推荐程度', 1246, 969, 25, ink);
+    for (let i = 0; i < 5; i++) text(i < row.rating ? '★' : '☆', 1369 + 36 * i, 970, 32, m);
   }
   text(row.date.replaceAll('-', '.'), 1835, 971, 31, ink, 'right');
   line(48, 1040, 1876, 1040, m + '70', 1.5);

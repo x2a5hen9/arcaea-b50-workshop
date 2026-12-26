@@ -104,11 +104,11 @@ $('player').oninput = () => appearanceChanged();
 function pick(btn, input, fn) {
   $(btn).onclick = () => $(input).click();
   $(input).onchange = async () => {
-    const f = $(input).files[0];
+    const files = [...$(input).files];
     $(input).value = '';
-    if (f)
+    if (files.length)
       try {
-        await fn(f);
+        await fn(files[0], files);
       } catch (e) {
         msg(e.message);
       }
@@ -120,6 +120,7 @@ $('job').oncancel = (e) => {
   abort = true;
 };
 function studio() {
+  $('board').multiple = false;
   document.body.classList.remove('home');
   window.scrollTo(0, 0);
 }

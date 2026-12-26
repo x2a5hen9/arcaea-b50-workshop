@@ -86,14 +86,20 @@ function validDay(day) {
 // An album cover is a better cross-board identifier than a truncated title.
 // Compare the inner jacket, avoiding borders and the card background.
 function chartPrints(sheet) {
-  return readFeatures(sheet, true).map((feature) => {
+  return readFeatures(sheet, true).map((feature, i) => {
     const art = feature.art;
     const digits = feature.digits.map((d) => nearest(d, prototypes.digits));
 
+    const score = readScore(digits);
+    const floor =
+      i === 49
+        ? estimatePtt(readConstant(nearest(feature.constant, prototypes.constant)), score)
+        : null;
     return {
       art,
       difficulty: feature.difficulty,
-      score: readScore(digits),
+      score,
+      floor,
     };
   });
 }
@@ -127,4 +133,25 @@ function pairCharts(before, after) {
     const improved = a.score != null && b.score != null && b.score > a.score;
     return { from: j, kind: improved ? 'best' : 'same' };
   });
+}
+
+// Keep the exact reading in the table. The in-game badge truncates to thousandths.
+function badgeUnits(s) {
+  if (!s) return null;
+  const [whole, fract = ''] = s.split('.');
+  return Number(whole) * 1000 + Number(fract.padEnd(3, '0').slice(0, 3));
+}
+function replayFloor(current, prev, index) {
+  const last = current.prints[49];
+  if (!last) return null;
+  let floor = last.floor;
+  if (
+    floor == null &&
+    prev &&
+    index === 49 &&
+    last.score != null &&
+    last.score === prev.board.prints[49].score
+  )
+    floor = prev.floor;
+  return floor != null && (!current.stamp.b50 || floor <= Number(current.stamp.b50)) ? floor : null;
 }

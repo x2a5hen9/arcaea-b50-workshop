@@ -140,7 +140,7 @@ function endingScene(plan, previous) {
     plan,
     previous,
     accent,
-    sky: titleBackground(accent),
+    sky: titleBackground(accent, plan.pages[0]?.key === 'replay'),
     signature: $('player').value.trim(),
   };
 }
@@ -165,7 +165,7 @@ function paintEnding(ctx, scene, frame) {
     }
     g.globalAlpha = 1;
     if (page.key === 'replay') {
-      drawReplay(page, local, accent);
+      drawReplay(page, local, accent, signature);
       if (page.n < plan.n && local >= page.n - 30) {
         g.globalAlpha = easeTitle((local - page.n + 30) / 29);
         g.drawImage(sky, 0, 0);

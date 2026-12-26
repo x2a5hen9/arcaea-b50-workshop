@@ -51,11 +51,8 @@ function syncReplay() {
   $('replayOn').checked = hasReplay();
   $('manageReplay').textContent = replay.items.length
     ? '共 ' + (replay.items.length + 1) + ' 张 · 编辑'
-    : '添加历史分表';
+    : '添加旧表';
   $('replaySpeed').value = String(replay.speed);
-}
-function changeReplay() {
-  editEnding();
 }
 function renderReplayList(notice = '') {
   const rows = $('replayList');
@@ -114,7 +111,7 @@ function renderReplayList(notice = '') {
           return;
         }
         input.value = stamp[k] = valid;
-        changeReplay();
+        editEnding();
       };
       line.append(input);
     }
@@ -137,7 +134,7 @@ function renderReplayList(notice = '') {
           const [item] = replay.items.splice(i, 1);
           if (d) replay.items.splice(i + d, 0, item);
           if (!replay.items.length) replay.enabled = false;
-          changeReplay();
+          editEnding();
           renderReplayList();
         };
         controls.append(b);
@@ -157,13 +154,13 @@ function renderReplayList(notice = '') {
         ? '请核对时间顺序'
         : boards.length + ' 张 · ' + clockText(boards.length * replay.speed + 2));
 }
-function manageReplay() {
+function manageReplay(notice = '') {
   cancelPreview();
   video.pause();
-  renderReplayList();
+  renderReplayList(notice);
   $('replayDialog').showModal();
 }
-$('manageReplay').onclick = manageReplay;
+$('manageReplay').onclick = () => manageReplay();
 $('replayOn').onchange = () => {
   if (!replay.items.length) {
     $('replayOn').checked = false;
@@ -171,19 +168,19 @@ $('replayOn').onchange = () => {
     return;
   }
   replay.enabled = $('replayOn').checked;
-  changeReplay();
+  editEnding();
 };
 $('replaySpeed').onchange = () => {
   replay.speed = Number($('replaySpeed').value);
-  changeReplay();
+  editEnding();
   renderReplayList();
 };
-function orderBoards() {
-  replay.items.sort((a, b) => (a.stamp.date || 'z').localeCompare(b.stamp.date || 'z'));
+function orderBoards(items = replay.items) {
+  items.sort((a, b) => (a.stamp.date || 'z').localeCompare(b.stamp.date || 'z'));
 }
 $('sortBoards').onclick = () => {
   orderBoards();
-  changeReplay();
+  editEnding();
   renderReplayList();
 };
 $('addBoards').onclick = () => $('oldBoards').click();
@@ -222,13 +219,15 @@ async function loadOldBoard(file) {
     throw Error('无法识别分表');
   return item;
 }
-async function addBoards(files) {
-  if (!files.length || busy || !atlas) return;
+async function addBoards(files, fresh = false) {
+  if (!files.length || busy || (!fresh && !atlas)) return;
+  if (fresh && files.length > maxBoards + 1) throw Error('最多选择 ' + (maxBoards + 1) + ' 张分表');
+  const sources = new Map();
   const job = $('job'),
     heading = job.querySelector('h2'),
     old = heading.textContent;
   const pending = [];
-  const known = replayBoards();
+  const known = fresh ? [] : replayBoards();
   let skipped = 0,
     duplicate = 0,
     current = null;
@@ -242,7 +241,7 @@ async function addBoards(files) {
     for (const [i, file] of files.entries()) {
       if (abort) break;
       $('jobInfo').textContent = i + 1 + ' / ' + files.length + '　' + file.name;
-      if (replay.items.length + pending.length >= maxBoards) {
+      if (!fresh && replay.items.length + pending.length >= maxBoards) {
         skipped += files.length - i;
         break;
       }
@@ -254,6 +253,7 @@ async function addBoards(files) {
           duplicate++;
         } else {
           pending.push(item);
+          if (fresh) sources.set(item, file);
           known.push(item);
         }
       } catch {
@@ -262,21 +262,42 @@ async function addBoards(files) {
       $('progress').value = i + 1;
     }
     if (abort) return;
+    if (fresh) {
+      if (!pending.length) throw Error('没有识别到完整分表');
+      orderBoards(pending);
+      const last = pending.filter((item) => item.stamp.date).at(-1) ?? pending.at(-1);
+      const source = sources.get(last);
+      if (
+        pending.length > 1 &&
+        pending.some(
+          (item) => !item.stamp.date || (item !== last && item.stamp.date === last.stamp.date),
+        ) &&
+        !confirm('部分时间缺失或相同。用「' + source.name + '」作最后一张？')
+      )
+        return;
+      const im = await decodeBoard(source);
+      if (abort) return;
+      pending.splice(pending.indexOf(last), 1);
+      await startBoard(im, pending);
+      switchEditor(true);
+    }
     if (current)
       for (const key of Object.keys(current))
         if (!replay.stamp[key]) replay.stamp[key] = current[key];
-    if (pending.length) {
+    if (!fresh && pending.length) {
       replay.items.push(...pending);
       replay.enabled = true;
       orderBoards();
     }
-    if (pending.length || current) changeReplay();
+    if (!fresh && (pending.length || current)) editEnding();
     const notice = [
-      pending.length ? '已添加 ' + pending.length + ' 张' : '',
+      !fresh && pending.length ? '已添加 ' + pending.length + ' 张' : '',
       duplicate ? '重复 ' + duplicate + ' 张' : '',
       skipped ? '跳过 ' + skipped + ' 张' : '',
     ];
-    renderReplayList(notice.filter(Boolean).join(' · '));
+    const message = notice.filter(Boolean).join(' · ');
+    if (fresh) manageReplay(message);
+    else renderReplayList(message);
   } finally {
     busy = false;
     job.close();

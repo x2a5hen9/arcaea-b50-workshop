@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const rules = ['boards','patterns','recognition','metadata','matching','search','timeline','replay'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut, pairCharts, validDay } = vm.runInNewContext(
-  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut,pairCharts,validDay})'
+const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut, pairCharts, validDay, badgeUnits, replayFloor } = vm.runInNewContext(
+  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut,pairCharts,validDay,badgeUnits,replayFloor})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -127,3 +127,14 @@ assert.equal(validDay('2024-02-29T20:11'),true)
 assert.equal(validDay('2025-02-29T20:11'),false)
 assert.equal(validDay('2026-12-23T24:01'),false)
 console.log('OK: replay dates, reused jackets, score changes and ambiguous matches')
+
+assert.equal(badgeUnits('12.99993'),12999)
+assert.equal(badgeUnits('13.00005'),13000)
+assert.equal(badgeUnits('9.8'),9800)
+assert.equal(badgeUnits(''),null)
+const bottom={prints:Array(50).fill({score:9900000,floor:null}),stamp:{b50:'12.88000'}}
+const last={board:bottom,floor:12.825}
+assert.equal(replayFloor(bottom,last,49),12.825)
+assert.equal(replayFloor(bottom,last,48),null)
+assert.equal(replayFloor(bottom,{...last,floor:13},49),null)
+console.log('OK: badge precision and B50 floor fallback')
