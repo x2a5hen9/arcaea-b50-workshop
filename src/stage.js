@@ -32,12 +32,13 @@ function diamond(x, y, r, c) {
     c,
   );
 }
-function font(size, b = false) {
-  g.font =
-    (b ? '600 ' : '400 ') + size + 'px "Century Gothic","Segoe UI","Microsoft YaHei",sans-serif';
+const readingFace = '"Segoe UI","Microsoft YaHei",sans-serif';
+const displayFace = '"Century Gothic","Segoe UI","Microsoft YaHei",sans-serif';
+function font(size, b = false, face = b ? readingFace : displayFace) {
+  g.font = (b ? '600 ' : '400 ') + size + 'px ' + face;
 }
-function text(s, x, y, size, color, align = 'left', bold = false, w = 1600) {
-  font(size, bold);
+function text(s, x, y, size, color, align = 'left', bold = false, w = 1600, face) {
+  font(size, bold, face);
   g.fillStyle = color;
   g.textAlign = align;
   g.fillText(s, x, y, w);
@@ -99,7 +100,7 @@ function layoutNote(page, size = 32) {
     width = 0;
   for (const part of s.split(/(\*\*[^*\n]+\*\*)/g)) {
     const b = part.startsWith('**') && part.endsWith('**') && part.length > 4;
-    font(size, b);
+    font(size, b, readingFace);
     const raw = b ? part.slice(2, -2) : part;
     for (const token of raw.match(/[A-Za-z0-9]+(?:[.:'_-][A-Za-z0-9]+)*|[\s\S]/gu) || []) {
       if (token.length > 1 && width > 0) {
@@ -133,10 +134,10 @@ function layoutNote(page, size = 32) {
 }
 function note(page, ink, accent) {
   const { lines, size } = layoutNote(page);
-  const spacing = Math.min(50, Math.floor(362 / Math.max(1, Math.min(11, lines.length) - 1)));
+  const spacing = Math.min(50, Math.floor(414 / Math.max(1, Math.min(11, lines.length) - 1)));
   for (const [i, chars] of lines.slice(0, 11).entries())
     for (const [ch, d, b] of chars)
-      text(ch, 1264 + d, 504 + i * spacing, size, b ? accent : ink, 'left', b);
+      text(ch, 1254 + d, 428 + i * spacing, size, b ? accent : ink, 'left', b, 1600, readingFace);
   return lines.length;
 }
 
@@ -208,144 +209,61 @@ function demoScene(Y, h) {
   text('D E M O', 620, Y + h * 0.26 + 48, 22, '#d6cdff', 'center');
 }
 function drawPlayer(ink, paper, d, m) {
-  const name = $('player').value.trim(),
-    hasBadge = look.Badge || look.ptt;
-  if (!hasBadge && !look.Avatar) {
-    text(name, 916, 59, 38, ink, 'center', false, 660);
-    return;
-  }
-  font(38);
-  const imageWidth = look.Avatar ? 108 : 0,
-    badgeWidth = hasBadge ? 146 : 0;
-  const space = name ? 18 : 0,
-    width = Math.min(650 - imageWidth - badgeWidth - space * 2, g.measureText(name).width);
-  let x =
-    916 -
-    (width + imageWidth + badgeWidth + space * ((look.Avatar ? 1 : 0) + (hasBadge ? 1 : 0))) / 2;
-  if (look.Avatar) {
-    const cx = x + 54,
-      cy = 56;
+  const name = $('player').value.trim();
+  const avatar = look.Avatar,
+    badge = look.Badge || look.ptt;
+  const slot = avatar ? (badge ? 184 : 116) : badge ? 158 : 0;
+  const gap = slot && name ? 20 : 0;
+  g.save();
+  font(32);
+  g.letterSpacing = '-1.15px';
+  const width = Math.min(660 - slot - gap, g.measureText(name).width);
+  const start = 916 - (width + gap + slot) / 2;
+  if (name) text(name, start, 42, 32, ink, 'left', false, width);
+  g.restore();
+  const x = start + width + gap;
+  if (avatar) {
     g.save();
-    g.shadowColor = '#09052659';
-    g.shadowBlur = 10;
-    diamond(cx, cy, 56, d);
-    g.restore();
-    diamond(cx, cy, 53, paper);
-    g.save();
-    diamond(cx, cy, 50, d);
+    g.shadowColor = '#13082388';
+    g.shadowBlur = 8;
+    diamond(x + 57, 39, 58, d);
+    g.shadowBlur = 0;
+    diamond(x + 57, 39, 56, paper);
     g.clip();
-    g.drawImage(look.Avatar, cx - 58, cy - 58, 116, 116);
+    g.drawImage(avatar, x + 1, -17, 112, 112);
     g.restore();
-    x += imageWidth + space;
   }
-  if (name) {
-    text(name, x, 59, 38, ink, 'left', false, width);
-    x += width + space;
-  }
-  if (look.Badge) g.drawImage(look.Badge, x - 5, 0, 156, 104);
-  else if (look.ptt) drawPtt(x + 73, 46, look.ptt, d, m);
-}
-// A common baseline keeps the fractional digits steady during a rating change.
-const ratingGlyphs = [
-  'M4 0H10Q14 0 14 4V16Q14 20 10 20H4Q0 20 0 16V4Q0 0 4 0Z',
-  'M0 3L6 0V20',
-  'M0 0H10Q14 0 14 4V6Q14 10 10 10H4Q0 10 0 14V20H14',
-  'M0 0H10Q14 0 14 4V6Q14 10 10 10H3M10 10Q14 10 14 14V16Q14 20 10 20H0',
-  'M11 20V0H9L0 13V14H15',
-  'M14 0H0V10H10Q14 10 14 14V16Q14 20 10 20H0',
-  'M13 0H4Q0 0 0 4V16Q0 20 4 20H10Q14 20 14 16V14Q14 10 10 10H0',
-  'M0 0H14V2L5 20',
-  'M4 10Q0 10 0 6V4Q0 0 4 0H10Q14 0 14 4V6Q14 10 10 10H4Q0 10 0 14V16Q0 20 4 20H10Q14 20 14 16V14Q14 10 10 10',
-  'M1 20H10Q14 20 14 16V4Q14 0 10 0H4Q0 0 0 4V6Q0 10 4 10H14',
-].map((path) => new Path2D(path));
-function drawPtt(x, y, value, d, m) {
-  const n = Number(value),
-    count = n >= 13 ? 3 : n >= 12.5 ? 2 : n >= 12 ? 1 : 0;
-  const base = count === 3 ? '#68082e' : count ? '#372139' : d;
-  const glint = count === 3 ? '#ff467a' : count ? '#bf589d' : m;
-  g.save();
-  g.translate(x, y);
-  titleGlow(0, 6, 65, glint + 'dc');
-  const shine = g.createLinearGradient(0, -47, 0, 48);
-  shine.addColorStop(0, base);
-  shine.addColorStop(0.5, glint);
-  shine.addColorStop(1, base);
-  g.save();
-  g.beginPath();
-  g.rect(-60, -50, 120, 79);
-  g.clip();
-  diamond(0, 2, 50, shine);
-  diamond(0, 2, 46, '#ffebf9');
-  diamond(0, 2, 43, shine);
-  diamond(0, 2, 39, '#ffe8fb');
-  diamond(0, 2, 37, shine);
-  g.beginPath();
-  g.arc(0, 2, 24, 0, Math.PI * 2);
-  g.fillStyle = '#fff4fb';
-  g.fill();
-  g.restore();
-  for (const side of [-1, 1]) {
+  if (!badge) return;
+  const cx = x + (avatar ? 112 : 79),
+    cy = avatar ? 66 : 43;
+  if (look.Badge) g.drawImage(look.Badge, cx - 69, cy - 46, 138, 92);
+  else {
     g.save();
-    g.scale(side, 1);
-    poly(
-      [
-        [0, 24],
-        [58, 19],
-        [40, 30],
-        [0, 33],
-      ],
-      shine,
-    );
-    poly(
-      [
-        [0, 30],
-        [52, 28],
-        [35, 33],
-      ],
-      '#fff2ffbd',
-    );
+    g.translate(cx, cy);
+    if (avatar) g.scale(0.77, 0.77);
+    drawPtt(0, 0, look.ptt, d, m);
     g.restore();
   }
-  const run = new Path2D();
-  let cursor = 0;
-  for (const [i, ch] of Array.from(value).entries()) {
-    if (ch === '.') {
-      run.rect(cursor + 1, -1, 1, 1);
-      cursor += 9;
-      continue;
-    }
-    const scale = i < value.indexOf('.') ? 1.38 : 1.04;
-    run.addPath(ratingGlyphs[ch], new DOMMatrix([scale, 0, 0, scale, cursor, -20 * scale]));
-    cursor += (ch === '1' ? 6 : 14) * scale + 7;
-  }
-  g.save();
-  g.translate(-(cursor - 7) / 2, 12);
-  g.lineJoin = 'round';
-  g.lineCap = 'square';
-  g.shadowBlur = 7;
-  g.shadowColor = base;
-  g.strokeStyle = base;
-  g.lineWidth = 13;
-  g.stroke(run);
-  g.shadowBlur = 0;
-  g.strokeStyle = 'white';
-  g.lineWidth = 3.8;
-  g.stroke(run);
-  g.restore();
-  for (let i = 0; i < count; i++) {
-    const sx = (i - (count - 1) / 2) * 19;
-    g.shadowColor = glint;
-    g.shadowBlur = 9;
-    poly(
-      Array.from({ length: 10 }, (_, j) => {
-        const a = (Math.PI * j) / 5,
-          r = j % 2 ? 3.9 : 9;
-        return [sx + Math.sin(a) * r, 34 - Math.cos(a) * r];
-      }),
-      '#fff',
-    );
-  }
-  g.restore();
+}
+function pageProgress(ctx, h, progress) {
+  const y = 560 + h / 2 + 25;
+  const x = 60 + 1120 * Math.min(1, Math.max(0, progress));
+  ctx.save();
+  ctx.fillStyle = '#efeaf8';
+  ctx.fillRect(60, y - 6, 1120, 12);
+  ctx.fillStyle = '#b5a6c6';
+  ctx.fillRect(60, y - 2, 1120, 4);
+  ctx.fillStyle = '#288ba9';
+  ctx.fillRect(60, y - 2, x - 60, 4);
+  ctx.translate(x, y);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(-7, -7, 14, 14);
+  ctx.fillStyle = '#2489a5';
+  ctx.fillRect(-5, -5, 10, 10);
+  ctx.fillStyle = '#b3fcff';
+  ctx.fillRect(-2, -2, 4, 4);
+  ctx.restore();
 }
 function draw(r = rank, j = pg, live = true) {
   const row = tracks[r - 1],
@@ -384,43 +302,46 @@ function draw(r = rank, j = pg, live = true) {
   g.shadowBlur = 15;
   g.shadowColor = '#1d0e344d';
   g.fillStyle = paper + 'e6';
-  g.fillRect(0, 0, 1920, 90);
+  g.fillRect(0, 0, 1920, 56);
   g.restore();
   for (let x = -180; x < 2100; x += 96) {
-    line(x, 0, x + 156, 90, ink + '0f');
-    line(x, 90, x + 156, 0, ink + '0f');
+    line(x, 0, x + 101, 56, ink + '0f');
+    line(x, 56, x + 101, 0, ink + '0f');
   }
-  line(0, 89, 1920, 89, m + '77', 1);
-  text('Player Bests', 46, 59, 39, ink);
-  const ribbon = g.createLinearGradient(336, 0, 494, 90);
+  line(0, 55, 1920, 55, m + '77', 1);
+  g.save();
+  g.letterSpacing = '-1.6px';
+  text('Player Bests', 38, 40, 35, ink);
+  g.restore();
+  const ribbon = g.createLinearGradient(295, 0, 464, 56);
   ribbon.addColorStop(0, d);
   ribbon.addColorStop(0.57, theme === 4 ? '#583786' : theme === 3 ? '#9e4264' : m);
   ribbon.addColorStop(1, d);
   poly(
     [
-      [345, 0],
-      [540, 0],
-      [485, 90],
-      [290, 90],
+      [311, 0],
+      [481, 0],
+      [448, 56],
+      [278, 56],
     ],
     ribbon,
   );
-  for (const offset of [-9, 203]) line(345 + offset, 0, 290 + offset, 90, m + 'a0', 2);
-  text('B' + r, 414, 60, 41, 'white', 'center', true);
+  for (const offset of [-7, 177]) line(311 + offset, 0, 278 + offset, 56, m + '80', 1);
+  text('B' + r, 379, 40, 35, 'white', 'center', true);
   drawPlayer(ink, paper, d, m);
   for (let i = 0; i < 50; i++) {
-    let x = 1310 + 6.45 * i;
+    let x = 1270 + 7.6 * i;
     poly(
       [
-        [x, 40],
-        [x + 4.6, 40],
-        [x - 0.4, 53],
-        [x - 5, 53],
+        [x, 21],
+        [x + 5.4, 21],
+        [x - 1, 34],
+        [x - 6.4, 34],
       ],
       i < r ? m : m + '42',
     );
   }
-  text('CHAPTER  ' + chapterNames[ch], 1860, 56, 28, ink, 'right', true);
+  text('CHAPTER  ' + chapterNames[ch], 1885, 37, 23, ink, 'right', true);
   // Exact transparent footage aperture, using integer coordinates.
   g.save();
   g.shadowColor = '#0f072c57';
@@ -458,6 +379,10 @@ function draw(r = rank, j = pg, live = true) {
       video.videoHeight * z,
     );
   }
+  if (live && !video.hidden && positioned(row.pages[j])) {
+    const p = row.pages[j];
+    pageProgress(g, height, (video.currentTime - p.start) / (p.end - p.start));
+  }
   const panelHeight = row.rating || row.date ? 532 : 642;
   const glass = g.createLinearGradient(1214, 340, 1876, 950);
   glass.addColorStop(0, paper + 'f7');
@@ -467,25 +392,29 @@ function draw(r = rank, j = pg, live = true) {
   g.shadowColor = '#0a002d47';
   g.shadowBlur = 18;
   g.shadowOffsetY = 6;
-  box(1214, 130, 662, 209, ribbon, 18);
+  const nativeCard = look.resultCard && atlas && completeInfo(row.meta);
+  if (!nativeCard) box(1214, 130, 662, 209, paper + 'c5', 18);
   box(1214, 362, 662, panelHeight, glass, 23);
   if (row.rating || row.date) box(1214, 914, 662, 90, glass, 18);
   g.restore();
-  line(1232, 130, 1876, 130, '#ffffffbb', 2);
-  line(1215, 339, 1858, 339, m, 3);
-  if (atlas)
-    g.drawImage(
-      atlas,
-      ((r - 1) % 5) * 340,
-      Math.floor((r - 1) / 5) * 100,
-      340,
-      100,
-      1222,
-      139,
-      646,
-      190,
-    );
-  else sample(r, 1222, 139);
+  if (nativeCard) drawResultCard(r, d);
+  else {
+    line(1232, 130, 1876, 130, '#ffffffbb', 2);
+    line(1215, 339, 1858, 339, m, 3);
+    if (atlas)
+      g.drawImage(
+        atlas,
+        ((r - 1) % 5) * 340,
+        Math.floor((r - 1) / 5) * 100,
+        340,
+        100,
+        1222,
+        139,
+        646,
+        190,
+      );
+    else sample(r, 1222, 139);
+  }
   g.save();
   g.beginPath();
   g.rect(1215, 365, 660, panelHeight - 7);
@@ -498,11 +427,12 @@ function draw(r = rank, j = pg, live = true) {
     line(x, 362 + panelHeight, x - 133, 268 + panelHeight, m + '16');
   }
   g.restore();
-  diamond(1269, 417, 10, m);
-  diamond(1269, 417, 5, paper);
-  line(1296, 417, 1644, 417, m + '65', 1.5);
-  diamond(1644, 417, 3, m);
-  text(pad(j + 1) + '  /  ' + pad(row.pages.length), 1824, 426, 24, ink, 'right');
+  const footer = 362 + panelHeight - 24;
+  line(1370, footer, 1708, footer, m + '60', 1.4);
+  text(pad(j + 1) + ' / ' + pad(row.pages.length), 1810, footer + 7, 20, ink, 'right');
+  diamond(1838, footer, 12, m + 'b0');
+  diamond(1838, footer, 9, paper);
+  diamond(1838, footer, 5, m);
   line(1214, panelHeight + 358, 1856, panelHeight + 358, gradient('#7ae0ff', m), 4);
   const n = note(row.pages[j], ink, m);
   if (row.rating && row.date) {
@@ -514,8 +444,7 @@ function draw(r = rank, j = pg, live = true) {
     for (let i = 0; i < 5; i++) text(i < row.rating ? '★' : '☆', 1369 + 36 * i, 970, 32, m);
   }
   text(row.date.replaceAll('-', '.'), 1835, 971, 31, ink, 'right');
-  line(48, 1040, 1876, 1040, m + '70', 1.5);
-  diamond(962, 1040, 6, m);
+
   if (live) {
     previewFold();
     over = n > 11;

@@ -5,6 +5,7 @@ function defaultLook() {
     palette: -1,
     opacity: 75,
     ptt: '',
+    resultCard: false,
     intro: false,
     chapters: false,
     title: '',
@@ -42,6 +43,7 @@ function packLook() {
     palette: look.palette,
     opacity: look.opacity,
     ptt: look.ptt,
+    resultCard: look.resultCard,
     intro: look.intro,
     chapters: look.chapters,
     title: look.title,
@@ -64,6 +66,7 @@ async function unpackLook(raw) {
   result.palette = raw.palette;
   result.opacity = raw.opacity;
   result.ptt = pttLabel(raw.ptt);
+  result.resultCard = raw.resultCard === true;
   result.intro = raw.intro === true;
   result.chapters = raw.chapters === true;
   result.title =
@@ -93,6 +96,7 @@ function setLook(next, player) {
   syncLook();
 }
 function syncLook() {
+  $('resultOn').checked = look.resultCard;
   $('introOn').checked = look.intro;
   $('chaptersOn').checked = look.chapters;
   $('introText').value = look.title;
@@ -121,6 +125,7 @@ function syncLook() {
   $('pttValue').placeholder = look.Badge ? '使用图片' : '或填数值，如 13.000';
 }
 for (const [id, key] of [
+  ['resultOn', 'resultCard'],
   ['introOn', 'intro'],
   ['chaptersOn', 'chapters'],
 ]) {

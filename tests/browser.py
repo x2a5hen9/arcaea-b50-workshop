@@ -109,9 +109,21 @@ def check_range(page):
     page.select_option('#rankTo', '49')
     page.check('#cutOnly')
     assert '0.5 秒' in page.inner_text('#scope')
+    page.evaluate("""() => {
+      window.barSamples=[]
+      window.originalBar=pageProgress
+      pageProgress=(ctx,h,value)=>{
+        if(ctx.canvas!==C)barSamples.push(value)
+        originalBar(ctx,h,value)
+      }
+    }""")
     with page.expect_download(timeout=20000) as proof:
         page.click('#makeMovie')
     assert proof.value.suggested_filename=='B50-B49-衔接.mp4'
+    page.evaluate('() => { pageProgress=originalBar }')
+    samples=page.evaluate('barSamples')
+    assert samples[0]==0 and samples[-1]==1
+    assert samples.count(0)==samples.count(1)==3, samples
     page.evaluate("tracks[48].pages[0].text='过长'.repeat(180)")
     page.click('#export')
     assert 'B49 第 1 页' in page.inner_text('#scope')
@@ -234,6 +246,7 @@ def check(page, url, tmp):
     page.click('#lookTab')
     assert not page.is_visible('#editPanel')
     assert not page.is_checked('#introOn') and not page.is_checked('#chaptersOn')
+    assert not page.is_checked('#resultOn')
     page.check('#introOn')
     page.check('#chaptersOn')
     page.fill('#introText','测试片头')
@@ -452,6 +465,15 @@ def check(page, url, tmp):
     page.fill('#songConst', '10.5')
     page.click('#applyMeta')
     assert page.input_value('#songPtt') == '11.7000'
+    assert page.evaluate("""() => {
+        look.resultCard=true
+        const ctx=render(50,0).getContext('2d')
+        const visible=ctx.getImageData(1400,118,1,1).data[3]===255
+        const transparent=ctx.getImageData(620,560,1,1).data[3]===0
+        const saved=packLook().resultCard
+        look.resultCard=false
+        return visible && transparent && saved
+    }""")
     page.click('#aiBtn')
     page.fill('#aiValue', '[{"rank":50,"name":"Edited"}]')
     page.click('#aiApply')

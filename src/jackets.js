@@ -2,12 +2,12 @@
 // Store only the square artwork with the project. An appearance preset has no track order.
 const jackets = new WeakMap();
 function titleRank() {
-  if (!look.chapters) return rank;
+  if (look.resultCard || !look.chapters) return rank;
   const first = pagePlan(false).find((x) => chapterOf(x.r) === chapterOf(rank) && validClip(x));
   return first?.r ?? rank;
 }
 function syncArt() {
-  $('artRow').hidden = !look.chapters && !look.intro;
+  $('artRow').hidden = !look.resultCard && !look.chapters && !look.intro;
   if ($('artRow').hidden || $('lookPanel').hidden) return;
   const r = titleRank(),
     full = jackets.has(tracks[r - 1]);

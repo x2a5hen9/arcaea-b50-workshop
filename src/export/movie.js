@@ -250,6 +250,10 @@ async function makeMP4(list, total, tail, name) {
           } finally {
             sample?.close();
           }
+          const pageStep = x.steps[nextStep - 1];
+          const barY = y + x.h + 14;
+          ctx.drawImage(plate, 48, barY, 1144, 22, 48, barY, 1144, 22);
+          pageProgress(ctx, x.h, (f - pageStep.offset) / (pageStep.clip.n - 1));
           if (turn) {
             const t = (f - turn.start + 1) / turn.length;
             if (t >= 1) turn = null;

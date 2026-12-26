@@ -82,25 +82,24 @@ function replayPlate(delta, t) {
   text('POTENTIAL', 0, -1, 27, '#fff', 'center');
   g.shadowColor = edge;
   if (delta) {
-    const v = (Math.abs(delta) / 1000).toFixed(3);
-    font(32, true);
-    const start = -Math.min(102, g.measureText(v).width) / 2 - 12;
-    const y = 51 + 7 * (1 - t);
-    line(start, y - 11, start + 16, y - 11, 'white', 3.5);
-    if (delta > 0) line(start + 8, y - 19, start + 8, y - 3, 'white', 3.5);
-    text(v, start + 21, y, 32, '#fff', 'left', true, 102);
+    const v = (delta < 0 ? '-' : '+') + (Math.abs(delta) / 1000).toFixed(3);
+    g.translate(0, 51 + 6 * (1 - t));
+    g.scale(1.05, 1.05);
+    ratingNumber(g, v, 0, 10, false, delta < 0 ? '#81173d' : '#097384');
   } else text('-KEEP-', 0, 48, 30, '#fff', 'center');
   g.restore();
 }
-function replayHeader(step, before, t, signature) {
+function replayHeader(step, before, seconds, signature) {
   const current = step.board.stamp,
     old = before?.board.stamp;
   const a = badgeUnits(old?.ptt),
     b = badgeUnits(current.ptt);
-  const shown = before && t < 0.5 ? before : step;
+  const unlock = a != null && b != null && a < 13000 && b >= 13000;
+  const swap = unlock ? easeTitle((seconds - 0.65) / 0.62) : easeTitle((seconds - 0.2) / 0.56);
+  const shown = before && swap < 0.5 ? before : step;
   const { stamp } = shown.board;
   const units = badgeUnits(stamp.ptt);
-  const delta = step.delta;
+  const opacity = step.delta ? easeTitle(Math.abs(2 * swap - 1)) : 1;
   const strip = g.createLinearGradient(0, 0, 1920, 0);
   strip.addColorStop(0, '#f6f5fa');
   strip.addColorStop(0.42, '#dce7f5');
@@ -133,14 +132,17 @@ function replayHeader(step, before, t, signature) {
     320,
   );
   const stats = [
-    ['B10 均值', stamp.b10, '#815127'],
-    ['B50 均值', stamp.b50, '#403155'],
-    ['B50 地板', shown.floor?.toFixed(4), '#155b74'],
+    ['B10 均值', stamp.b10, '#815127', old?.b10 !== current.b10],
+    ['B50 均值', stamp.b50, '#403155', old?.b50 !== current.b50],
+    ['B50 地板', shown.floor?.toFixed(4), '#155b74', before?.floor !== step.floor],
   ];
-  for (const [i, [label, v, c]] of stats.entries()) {
+  for (const [i, [label, v, c, changed]] of stats.entries()) {
     const x = 1296 + 225 * i;
     text(label, x, 26, 19, c, 'center');
-    text(v || '—', x, 63, 33, '#18162d', 'center');
+    g.save();
+    if (before && changed) g.globalAlpha = 0.24 + 0.76 * Math.abs(2 * swap - 1);
+    text(v || '—', x, 63, 33, '#2a213e', 'center');
+    g.restore();
     if (i) {
       line(x - 104, 10, x - 119, 67, '#79748c50');
       diamond(x - 112, 39, 3.2, '#877c99');
@@ -157,31 +159,25 @@ function replayHeader(step, before, t, signature) {
     g.drawImage(look.Avatar, 808, -26, 144, 144);
     g.restore();
   }
-  replayPlate(shown.delta, shown === before ? 1 : t);
+  g.save();
+  const plateChanges = before && (unlock || before.delta !== step.delta);
+  if (plateChanges) g.globalAlpha *= easeTitle(Math.abs(2 * swap - 1));
+  replayPlate(shown.delta, plateChanges && shown === step ? swap : 1);
+  g.restore();
   if (units != null) {
-    const x = look.Avatar ? 935 : 916,
-      y = look.Avatar ? 85 : 65;
     g.save();
-    g.translate(x, y);
-    if (delta) g.globalAlpha = 1 - 0.58 * Math.sin(Math.PI * t);
-    const scale = look.Avatar ? 0.82 : 1.05;
+    g.translate(look.Avatar ? 935 : 916, look.Avatar ? 90 : 65);
+    const scale = look.Avatar ? 0.85 : 1;
     g.scale(scale, scale);
-    drawPtt(0, 0, (units / 1000).toFixed(3), '#1f405a', '#65c9df');
+    drawPtt(0, 0, (units / 1000).toFixed(3), '#1f405a', '#65c9df', opacity);
     g.restore();
-    if (a != null && a < 13000 && b >= 13000 && t > 0.4 && t < 1) {
-      const f = (t - 0.4) / 0.6;
-      g.save();
-      g.globalAlpha = Math.sin(Math.PI * f);
-      titleGlow(x, y, 97, '#ff98c6d9');
-      g.translate(x, y);
-      g.scale(1 + f * 5, 0.16);
-      titleGlow(0, 0, 51, '#ffffff');
-      g.restore();
-    }
   }
   if (stamp.ptt) {
     text('MAX PTT', 1189, 120, 20, '#c6c8ea');
-    text(stamp.ptt, 1313, 121, 26, '#fff');
+    g.save();
+    if (before && old.ptt !== current.ptt) g.globalAlpha = 0.24 + 0.76 * Math.abs(2 * swap - 1);
+    text(stamp.ptt, 1310, 121, 27, '#fff');
+    g.restore();
   }
   if (signature && stamp.date) {
     const [day, time] = stamp.date.split('T');
@@ -231,7 +227,7 @@ function drawReplay(plan, frame, accent, signature) {
   const highlight = ({ kind }) =>
     kind === 'entry' ? '#7df0ff' : kind === 'best' ? '#f298ff' : null;
   g.save();
-  replayHeader(step, before, t, signature);
+  replayHeader(step, before, local / FPS, signature);
   for (const i of lost)
     replayCard(prev.sheet, i, px(i), py(i) + 28 * t, highlight(before.moves[i]), 1 - t);
   for (const i of order) {

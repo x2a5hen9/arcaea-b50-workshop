@@ -1174,6 +1174,11 @@ dialog details {
   height: 100%;
   border-radius: 7px;
 }
+#titleSettings #tryTitle {
+  padding: 4px 6px;
+  margin-left: auto;
+  white-space: nowrap;
+}
 #titleSettings label,
 #endingSettings label {
   display: flex;
@@ -1184,6 +1189,11 @@ dialog details {
   font-size: 14px;
   flex: 0 0 auto;
   margin-right: 12px;
+}
+#titleSettings label {
+  gap: 5px;
+  margin-right: 3px;
+  white-space: nowrap;
 }
 #titleSettings input,
 #endingSettings input {
