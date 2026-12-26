@@ -4,6 +4,20 @@ const FPS = 60,
 function positioned(p) {
   return p.start != null && p.end != null && p.start < p.end;
 }
+function clipFrames(start, end) {
+  return Math.round(end * FPS) - Math.round(start * FPS);
+}
+function splitPoint(p, time) {
+  const cut = Math.round(time * 1000) / 1000;
+  if (
+    !positioned(p) ||
+    !Number.isFinite(cut) ||
+    clipFrames(p.start, cut) < 6 ||
+    clipFrames(cut, p.end) < 6
+  )
+    return null;
+  return cut;
+}
 function validClip({ p, n }) {
   return positioned(p) && n >= 6 && n <= 108000;
 }
@@ -19,7 +33,7 @@ function planClips(tracks, movies, selection) {
         j,
         p,
         file: movies.get(r),
-        n: Math.round(p.end * FPS) - Math.round(p.start * FPS),
+        n: clipFrames(p.start, p.end),
         h: t.ratio === '4:3' ? 840 : 630,
       });
     }

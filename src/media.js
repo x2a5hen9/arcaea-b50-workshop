@@ -158,19 +158,12 @@ function updatePlayer() {
   const clock = (t) => pad(Math.floor(t / 60)) + ':' + pad(Math.floor(t % 60));
   $('now').textContent = clock(time) + '.' + pad(Math.floor(time * 100) % 100);
   $('length').textContent = clock(duration);
-  const seek = $('seek'),
-    x = track().pages[pg];
+  const seek = $('seek');
   seek.max = duration || 1;
   seek.value = time;
   seek.disabled = !duration;
   $('play').disabled = !duration;
-  const pos = (t) => Math.max(0, Math.min(100, (t / (duration || 1)) * 100)) + '%';
-  const a = pos(x.start || 0),
-    b = pos(x.end || 0),
-    c = pos(time);
-  seek.style.background = positioned(x)
-    ? 'linear-gradient(to right,#48485e ' + a + ',#91e2d1 ' + a + ' ' + b + ',#48485e ' + b + ')'
-    : 'linear-gradient(to right,#b8a0f2 ' + c + ',#48485e ' + c + ')';
+  updateTimeline(duration, time);
 }
 $('play').onclick = async () => {
   if (video.paused) {
@@ -209,6 +202,7 @@ video.onpause = () => {
   updatePlayer();
 };
 function clearMovie() {
+  resetTrimDrag();
   previewTurn = null;
   video.pause();
   if (video.src) URL.revokeObjectURL(video.src);
@@ -361,6 +355,7 @@ window.addEventListener('keydown', (e) => {
     e.metaKey ||
     e.isComposing ||
     busy ||
+    trimDrag ||
     video.hidden ||
     video.readyState < 1 ||
     document.body.classList.contains('home') ||

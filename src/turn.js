@@ -106,9 +106,7 @@ function beginTurn(target, automatic = false) {
     reverse,
     both,
     start: performance.now(),
-    ms: positioned(to)
-      ? (turnLength(Math.round(to.end * FPS) - Math.round(to.start * FPS)) * 1000) / FPS
-      : 400,
+    ms: positioned(to) ? (turnLength(clipFrames(to.start, to.end)) * 1000) / FPS : 400,
   };
   previewTurn = turn;
   pg = target;

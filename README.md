@@ -20,6 +20,8 @@ python -B build.py
 
 ## 选段与预览
 
+在播放条下方拖出选段，拖两端微调。靠近相邻页的时间点会自动对齐，按住 Alt 可忽略对齐，Esc 取消拖动。点「在此分页」会在播放位置拆成两页，原点评留在前页。
+
 空格播放或暂停，I / O 标记起点和终点，方向键 ← / → 每次微调 1/60 秒，按住 Shift 每次移动 1 秒。
 
 加页自动接上页终点，起点可以改。上一页终点与下一页起点相等时，只翻点评，音画连续。时间不同则谱面和点评同步翻页。动效占用下一页开头最多 0.4 秒，不增加时长。PNG 仍为静态图片。
@@ -58,7 +60,7 @@ python -B build.py
 | 全片外观、图片与外观文件 | [appearance.js](src/appearance.js) |
 | 视频排版、配色、文字和透明窗口 | [stage.js](src/stage.js) |
 | 工程状态、读写与旧版导入 | [state.js](src/state.js)、[project.js](src/project.js)、[draft.js](src/draft.js) |
-| 逐曲编辑、播放与选段 | [editor.js](src/editor.js) 和 [media.js](src/media.js) |
+| 逐曲编辑、播放与选段 | [editor.js](src/editor.js)、[media.js](src/media.js)、[trim.js](src/trim.js) |
 | 导出选项、叠图、MP4 | [dialog.js](src/export/dialog.js)、[images.js](src/export/images.js)、[movie.js](src/export/movie.js) |
 | 备用合成器 | [视频合成器.py](视频合成器.py)，需要 Tk 和 FFmpeg |
 

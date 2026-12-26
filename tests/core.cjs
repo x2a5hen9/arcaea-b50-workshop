@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const rules = ['boards','patterns','recognition','metadata','matching','search','timeline'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned } = vm.runInNewContext(
-  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned})'
+const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames } = vm.runInNewContext(
+  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -41,6 +41,13 @@ assert.equal(joins(clips[0],{...clips[1],r:49}),false)
 assert.equal(joins(clips[0],{...clips[1],p:{start:2.301,end:3}}),false)
 assert.equal(pageRuns([clips[0],{...clips[1],p:{start:2.299,end:3}}]).length,2)
 assert.ok(!positioned({start: 2, end: 1}));
+const span={start:72.46,end:75.69}
+for(const time of [NaN,72,72.53,75.68,77]) assert.equal(splitPoint(span,time),null)
+assert.equal(splitPoint({start:1},1.3),null)
+const cut=splitPoint(span,73.67891)
+assert.equal(cut,73.679)
+assert.equal(clipFrames(span.start,cut)+clipFrames(cut,span.end),clipFrames(span.start,span.end))
+assert.equal(splitPoint({start:0,end:.2},.1),.1)
 assert.equal(planClips(tracks, group, {rank: 50, pg: 1})[0].j, 1);
 console.log('OK: board crop, file matching, clip order, timing and page selection');
 

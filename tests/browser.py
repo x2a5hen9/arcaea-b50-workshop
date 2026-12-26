@@ -8,6 +8,56 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def check_trim(page):
+    page.evaluate("track().pages=[{text:'original'}];go(50)")
+    lane = page.locator('#trimLane')
+    lane.scroll_into_view_if_needed()
+    rect = lane.bounding_box()
+    def move(fraction):
+        page.mouse.move(rect['x']+rect['width']*fraction,rect['y']+8,steps=4)
+    def grab(selector):
+        h = page.locator(selector).bounding_box()
+        page.mouse.move(h['x']+h['width']/2,h['y']+6)
+        page.mouse.down()
+
+    # Reverse selection, cancellation, then a real trim.
+    move(.9)
+    page.mouse.down()
+    move(.1)
+    page.mouse.up()
+    start,end=page.evaluate('[track().pages[0].start,track().pages[0].end]')
+    duration=page.evaluate('video.duration')
+    assert abs(start-.1*duration)<.005 and abs(end-.9*duration)<.005
+    grab('#trimStart')
+    move(.3)
+    page.keyboard.press('Escape')
+    page.mouse.up()
+    assert float(page.input_value('#clipIn')) == start
+    grab('#trimEnd')
+    move(.8)
+    page.mouse.up()
+    end=float(page.input_value('#clipOut'))
+    assert .45<end<.51
+    assert page.is_disabled('#splitHere')
+    page.locator('#seek').click()
+    page.wait_for_function('!video.seeking')
+    page.click('#splitHere')
+    assert page.input_value('#review') == ''
+    assert page.evaluate("pg===1 && track().pages[0].text==='original'")
+    assert page.evaluate("touching(...track().pages) && pageRuns(pagePlan(false)).length===1")
+    assert page.evaluate("pageRuns(pagePlan(false))[0].n===clipFrames(track().pages[0].start,track().pages[1].end)")
+    assert page.evaluate("track().pages[0].start") == start
+    assert page.evaluate("track().pages[1].end") == end
+    grab('#trimStart')
+    move(.6)
+    page.mouse.up()
+    assert page.evaluate("!touching(...track().pages)")
+    grab('#trimStart')
+    move(.5-5/rect['width'])
+    page.mouse.up()
+    assert page.evaluate("touching(...track().pages)")
+
+
 def check(page, url, tmp):
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
@@ -133,6 +183,8 @@ def check(page, url, tmp):
     joined.value.save_as(joined_file)
     page.set_input_files('#media', joined_file)
     page.wait_for_function('video.readyState>=2 && Math.abs(video.duration-.6)<.05')
+    check_trim(page)
+    page.evaluate("track().pages=[{text:'A'},{text:'B'},{start:.05,end:.25,text:'C'}];go(50,2)")
     page.set_input_files('#media', video_file)
     page.wait_for_function('video.readyState>=2 && video.videoWidth===1920 && video.videoHeight===1080')
     assert abs(page.evaluate('video.duration') - 0.3) < 0.05

@@ -62,17 +62,26 @@
         </div>
         <video id="clip" hidden playsinline></video>
         <div class="row" id="playerBar" hidden>
-          <button class="slim" id="play" title="空格">▶ 播放</button
-          ><span id="now">00:00.00</span>
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.01"
-            value="0"
-            id="seek"
-            aria-label="拖动选择播放位置"
-          /><span id="length">00:00</span> <button class="plain slim" id="mute">静音</button>
+          <button class="slim" id="play" title="空格">▶ 播放</button><span id="now">00:00.00</span>
+          <div id="timeline">
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.001"
+              value="0"
+              id="seek"
+              aria-label="拖动选择播放位置"
+            />
+            <div id="trimLane" aria-label="选段">
+              <div id="trimBand" hidden></div>
+              <div id="trimStart" class="trimHandle" hidden></div>
+              <div id="trimEnd" class="trimHandle" hidden></div>
+              <div id="cursorLine"></div>
+            </div>
+            <output id="trimTip" hidden></output>
+          </div>
+          <span id="length">00:00</span> <button class="plain slim" id="mute">静音</button>
         </div>
         <div class="row strip">
           <span id="movieInfo" class="sub"></span>
@@ -139,6 +148,14 @@
           <div class="row">
             <h2><b>3</b>写点评</h2>
             <div class="sp"></div>
+            <button
+              class="slim plain"
+              id="splitHere"
+              title="按播放位置拆成两页，原点评留在前页"
+              hidden
+            >
+              在此分页
+            </button>
             <button class="slim" id="add">＋ 加页</button>
           </div>
           <div class="row" id="pages" hidden>
@@ -388,6 +405,7 @@
       <details>
         <summary>选段与翻页</summary>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
+        <p>在播放条下方拖出选段，拖两端微调。「在此分页」按播放位置拆成两页，原点评留在前页。</p>
         <p>加页自动接上页终点。首尾相接只翻点评，否则谱面一起翻。连播会跳过未选段或缺视频的页。</p>
       </details>
       <details>
@@ -451,6 +469,7 @@
     <script src="turn.js"></script>
     <script src="editor.js"></script>
     <script src="media.js"></script>
+    <script src="trim.js"></script>
     <script src="library.js"></script>
     <script src="search.js"></script>
     <script src="appearance.js"></script>
