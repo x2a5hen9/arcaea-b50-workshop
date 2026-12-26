@@ -674,3 +674,171 @@ dialog details {
   padding: 7px 3px;
   font-size: 13px;
 }
+
+#mode,
+.libName,
+.libFile {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#mode {
+  max-width: 45%;
+}
+#library {
+  width: min(970px, 96vw);
+  max-width: none;
+  max-height: 94vh;
+  background: #181925;
+}
+#libCount {
+  font-size: 13px;
+}
+.libActions {
+  margin: 18px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #37384c;
+}
+.libSplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 372px;
+  gap: 20px;
+}
+.libSearch input {
+  flex: 1;
+}
+.libSearch select {
+  font-size: 13px;
+}
+#libRows {
+  height: clamp(468px, 54vh, 510px);
+  overflow-y: auto;
+  margin-top: 10px;
+  color: #aaaac1;
+  scrollbar-width: thin;
+}
+#libRows button {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  grid-template-columns: 42px minmax(0, 1fr) 45px 82px;
+  text-align: left;
+  gap: 1px 6px;
+  margin-bottom: 3px;
+  background: transparent;
+  border-color: transparent;
+  color: #f0eef9;
+  padding: 9px;
+}
+#libRows button:hover {
+  background: #242538;
+}
+#libRows button[aria-pressed='true'] {
+  background: #302944;
+  border-color: #766298;
+}
+.libId,
+.libDiff,
+#libRows .mint,
+#libRows .warn,
+#libRows .sub {
+  font-size: 12px;
+}
+.libId {
+  color: #c8afff;
+  grid-row: span 2;
+  font-weight: 650;
+}
+.libDiff {
+  color: #bfb8d2;
+}
+.libFile {
+  grid-column: 2/-1;
+  font-size: 12px;
+  color: #a6a4be;
+}
+#inspection {
+  background: #212233;
+  border-radius: 10px;
+  padding: 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#cardView {
+  width: 100%;
+  border-radius: 6px;
+}
+#inspection label {
+  min-width: 0;
+  color: #bcbcd5;
+  font-size: 12px;
+}
+#inspection input,
+#inspection select,
+#findSong,
+#aiDialog textarea {
+  display: block;
+  width: 100%;
+  padding: 7px;
+  background: #12131e;
+  font-size: 14px;
+  color: white;
+}
+#inspection input,
+#inspection select {
+  margin-top: 3px;
+}
+#inspection hr {
+  width: 100%;
+  margin: 2px 0;
+}
+.editTitle,
+.editNums {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 84px;
+  margin-bottom: 10px;
+}
+.editNums {
+  grid-template-columns: 1.35fr 0.8fr 1fr;
+}
+#inspection small {
+  font-size: 12px;
+}
+#libNote,
+#aiNote {
+  font-size: 13px;
+  color: #d7c5ff;
+  white-space: pre-line;
+  max-height: 20vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#aiDialog textarea {
+  height: 98px;
+}
+#promptText {
+  margin-top: 12px;
+}
+@media (max-width: 815px) {
+  .libSplit {
+    grid-template-columns: 100%;
+  }
+  #libRows {
+    height: 26vh;
+    min-height: 110px;
+  }
+  #cardView {
+    max-width: 340px;
+  }
+  #library {
+    padding: 14px;
+  }
+  .libActions {
+    margin: 10px 0;
+    padding-bottom: 10px;
+  }
+}

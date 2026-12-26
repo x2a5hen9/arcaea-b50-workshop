@@ -8,7 +8,14 @@ output.width = 1920;
 output.height = 1080;
 let g = C.getContext('2d');
 const movies = new Map();
-const clean = () => ({ rating: 0, date: '', ratio: '4:3', theme: -1, pages: [{ text: '' }] });
+const clean = () => ({
+  meta: emptyInfo(),
+  rating: 0,
+  date: '',
+  ratio: '4:3',
+  theme: -1,
+  pages: [{ text: '' }],
+});
 let tracks = Array.from({ length: 50 }, clean),
   rank = 50,
   pg = 0,

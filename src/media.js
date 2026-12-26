@@ -137,61 +137,12 @@ function showMovie() {
     ? 'B' + rank + '　' + f.name + '　·　已配 ' + movies.size + ' / 50 首'
     : movies.size
       ? '本曲暂无视频　·　已配 ' + movies.size + ' / 50 首'
-      : '批量匹配时，请按排名给视频命名，如 B50-曲名.mp4。';
+      : '点「素材库」选文件夹，或把多个视频拖到这里。';
   if (!f) return;
   video.hidden = $('remove').hidden = false;
   video.src = URL.createObjectURL(f);
 }
-pick('pick', 'media', (file) => {
-  const t = track(),
-    r = rank;
-  movies.set(rank, file);
-  showMovie();
-  sync();
-  detect(file).then((a) => {
-    if (
-      a &&
-      !busy &&
-      movies.get(r) === file &&
-      tracks[r - 1] === t &&
-      !t.manualRatio &&
-      t.ratio !== a
-    ) {
-      t.ratio = a;
-      dirty = true;
-      if (rank === r) {
-        $('ratio').value = a;
-        hint();
-        draw();
-      }
-    }
-  });
-});
-$('multi').onclick = () => $('movies').click();
-$('movies').onchange = () => {
-  const { group, dupes, skipped } = matchByRank($('movies').files);
-  $('movies').value = '';
-  if (
-    [...group.keys()].some((r) => movies.has(r)) &&
-    !confirm('有重复排名，是否替换已经配好的视频？取消会放弃本次导入。')
-  )
-    return;
-  for (const [r, f] of group) movies.set(r, f);
-  showMovie();
-  sync();
-  if (group.size)
-    applyRatios(true).then(() => {
-      if (dupes.size || skipped) $('status').textContent += ' ' + matchInfo;
-    });
-  const matchInfo =
-    '已匹配 ' +
-    group.size +
-    ' 首。' +
-    (skipped ? '跳过 ' + skipped + ' 个无效文件。' : '') +
-    (dupes.size ? '同批重号已跳过，请单独选择 B' + [...dupes].join('、B') + '。' : '') +
-    '蓝色底边表示已匹配。';
-  $('status').textContent = matchInfo;
-};
+pick('pick', 'media', (file) => chooseFile(file, rank));
 video.onloadeddata = video.onseeked = () => {
   if (!busy) draw();
 };
@@ -219,7 +170,8 @@ video.onplay = () => {
   frame();
 };
 $('remove').onclick = () => {
-  movies.delete(rank);
+  pinVideo(rank, null);
+  refreshMatches();
   showMovie();
   sync();
 };

@@ -86,8 +86,8 @@
           <div class="row">
             <h2><b>1</b>选视频</h2>
             <span class="sp"></span
-            ><button class="slim plain" id="multi" title="多选文件，文件名用 B50、B49 等排名开头">
-              批量匹配
+            ><button class="slim plain" id="multi" title="按曲名和难度匹配，也可以按编号添加">
+              素材库 · 0/50
             </button>
           </div>
           <button id="pick">选择本曲视频</button>
@@ -173,6 +173,93 @@
         <div class="sub" id="status" role="status"></div>
       </aside>
     </main>
+    <dialog id="library" aria-labelledby="libTitle">
+      <form method="dialog" class="row">
+        <h2 id="libTitle">素材库</h2>
+        <span id="libCount" class="mint"></span><span class="sp"></span
+        ><button class="plain slim">关闭 ×</button>
+      </form>
+      <div class="row libActions">
+        <button id="chooseFolder" class="main">选择视频文件夹</button
+        ><input type="file" webkitdirectory multiple id="folder" hidden />
+        <button id="addFiles">添加视频</button
+        ><button class="plain" id="clearPool">清空列表</button> <span class="sp"></span
+        ><button id="missingList">导出缺失清单</button><button id="aiBtn">AI 补全</button>
+      </div>
+      <div class="libSplit">
+        <div>
+          <div class="row libSearch">
+            <input
+              type="search"
+              id="findSong"
+              placeholder="搜索曲名、编号或文件名"
+              aria-label="搜索曲目"
+            />
+            <select id="libFilter" aria-label="筛选曲目">
+              <option value="all">全部曲目</option>
+              <option value="missing">未匹配</option>
+              <option value="check">待校对</option>
+              <option value="unmarked">未标难度</option>
+            </select>
+          </div>
+          <div id="libRows"></div>
+        </div>
+        <div id="inspection">
+          <div class="row">
+            <strong id="libRank"></strong><span class="sp"></span
+            ><button id="goEdit" class="plain slim">去写点评 →</button>
+          </div>
+          <canvas width="340" height="100" id="cardView"></canvas>
+          <form id="fixMeta">
+            <div class="editTitle">
+              <label>曲名<input id="songName" maxlength="150" placeholder="待填写" /></label
+              ><label
+                >难度<select id="songDiff">
+                  <option value="">未知</option>
+                </select></label
+              >
+            </div>
+            <div class="editNums">
+              <label>成绩<input id="songScore" inputmode="numeric" /></label
+              ><label>定数<input id="songConst" inputmode="decimal" /></label
+              ><label>单曲 PTT<input id="songPtt" inputmode="decimal" /></label>
+            </div>
+            <div class="row">
+              <button id="applyMeta" class="slim" disabled>保存校对</button
+              ><small>PTT 为估算，校对不改原图</small>
+            </div>
+          </form>
+          <hr />
+          <label>对应视频<select id="suggestions"></select></label>
+          <div class="row">
+            <button id="useFile" class="slim">确认使用</button
+            ><button id="otherFile" class="slim plain">另选视频</button
+            ><button id="unsetFile" class="slim plain">移除</button>
+          </div>
+          <input type="file" accept="video/*" id="singleFile" hidden />
+          <div id="libNote" role="status"></div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="aiDialog" aria-labelledby="aiTitle">
+      <form method="dialog" class="row">
+        <h2 id="aiTitle">用自己的 AI 补全</h2>
+        <span class="sp"></span><button class="plain slim">关闭 ×</button>
+      </form>
+      <p id="aiSummary"></p>
+      <div class="row">
+        <button id="getGrid">下载去页眉分表</button><button id="promptCopy">复制提示词</button>
+      </div>
+      <textarea readonly id="promptText" hidden aria-label="提示词"></textarea>
+      <p>把图片和提示词发给你的 AI，再把返回的 JSON 粘贴到这里。工坊不会自动上传。</p>
+      <textarea
+        id="aiValue"
+        placeholder='[{"rank":1,"name":"曲名","difficulty":"FTR"}]'
+        aria-label="AI 返回的 JSON"
+      ></textarea>
+      <p id="aiNote" role="status"></p>
+      <button id="aiApply" class="main">检查内容</button>
+    </dialog>
     <dialog id="exports" aria-labelledby="expTitle">
       <form method="dialog" class="row">
         <h2 id="expTitle">导出视频</h2>
@@ -207,13 +294,16 @@
           请用 Yurisaki 的 5 列 10 行完整原图，如 1920 × 1750 或 1280 × 1167。支持 JPG、PNG 和
           WebP，宽度至少 960 像素，文件不超过 32 MB。
         </p>
-        <p>工坊直接裁出 50 张成绩卡。请检查首尾是否切边。暂不支持 B30、裁剪图或其他排版。</p>
+        <p>
+          工坊裁出 50 张成绩卡，本地尝试识别部分曲名、定数、成绩和难度。点击「素材库」校对或用自己的
+          AI 补全。请检查首尾是否切边。暂不支持 B30、裁剪图或其他排版。
+        </p>
       </details>
       <details>
         <summary>怎么配视频、选段和翻页？</summary>
         <p>
-          选一首试看，或把多首视频放在同一文件夹，按排名取名如
-          B50-曲名.mp4、B49-曲名.mp4，点「批量匹配」多选。每个排名只留一个文件。浏览器无法播放时建议用
+          点「素材库」选文件夹，按曲名和难度匹配，如 Testify [BYD 12].mp4。只有编号的 B50.mp4
+          也能用。未标难度请核对，重名或冲突可手选。换表会按曲名重配，重开页面需再选文件夹。浏览器无法播放时建议用
           H.264 MP4。
         </p>
         <p>
@@ -273,12 +363,16 @@
     </dialog>
     <script src="../vendor/mediabunny.min.js"></script>
     <script src="core/boards.js"></script>
+    <script src="core/patterns.js"></script>
+    <script src="core/recognition.js"></script>
+    <script src="core/metadata.js"></script>
     <script src="core/matching.js"></script>
     <script src="core/timeline.js"></script>
     <script src="state.js"></script>
     <script src="stage.js"></script>
     <script src="editor.js"></script>
     <script src="media.js"></script>
+    <script src="library.js"></script>
     <script src="project.js"></script>
     <script src="export/images.js"></script>
     <script src="export/movie.js"></script>

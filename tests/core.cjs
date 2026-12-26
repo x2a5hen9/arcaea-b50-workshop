@@ -4,11 +4,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-const rules = ['boards', 'matching', 'timeline'].map(name =>
+const rules = ['boards','patterns','recognition','metadata','matching','timeline'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { boardFormat, matchByRank, planClips, joins, positioned } = vm.runInNewContext(
-  rules.join('\n') + '\n;({boardFormat,matchByRank,planClips,joins,positioned})'
+const { matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, positioned } = vm.runInNewContext(
+  rules.join('\n') + '\n;({matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,positioned})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -35,3 +35,27 @@ assert.ok(!joins(clips[1], clips[2]));
 assert.ok(!positioned({start: 2, end: 1}));
 assert.equal(planClips(tracks, group, {rank: 50, pg: 1})[0].j, 1);
 console.log('OK: board crop, file matching, clip order, timing and page selection');
+
+// A previous B number is not an identity when the title is known.
+const tags = [{name:'Testify',difficulty:'BYD'},{name:'ω4',difficulty:'FTR'},{name:'#1f1e33',difficulty:'FTR'}].map(meta=>({meta}))
+const lookup=(...names)=>matchLibrary(tags,names.map(name=>({name})))
+const named=lookup('【Arcaea谱面保管室】Testify [BYD 12] 谱面确认.mp4','B01w4.webm','#1f1e33 Future 11.mp4')
+assert.equal(named[0].status,'已匹配')
+assert.equal(named[1].status,'未标难度')
+assert.equal(named[2].status,'已匹配')
+assert.equal(lookup('Testify_FTR_10+.mp4')[0].status,'难度不符')
+assert.equal(lookup('Testify [BYD 12].mp4','Testify (1).mp4')[0].status,'重复视频')
+assert.equal(lookup('B1-other.mp4')[0].status,'曲名不符')
+assert.equal(lookup('B1.mp4')[0].status,'按编号')
+assert.equal(matchLibrary(tags,[{name:'B1.mp4'}],new Set())[0].file,null)
+assert.equal(matchLibrary([tags[0],tags[0]],[{name:'Testify.mov'}])[0].file,null)
+assert.equal(lookup('Testify [FTR 10].mp4','Testify [BYD 12].mp4')[0].file.name,'Testify [BYD 12].mp4')
+assert.equal(estimatePtt(10,10000451),12.2)
+assert.equal(estimatePtt(11,9800000),12.2)
+assert.equal(estimatePtt(11,9500000),11.2)
+const parsed=parseCorrection('[{"rank":2,"difficulty":"Future","name":null,"constant":11,"score":"09,800,000"}]',tags)
+assert.equal(parsed.get(2).name,'ω4')
+assert.equal(parsed.get(2).ptt,12.2)
+assert.equal(tags[1].meta.score,undefined)
+for(const bad of [[{rank:1,name:'a'},{rank:1,name:'b'}],[{rank:1,score:-1}],[{rank:1,constant:[12]}],[{rank:0,name:'a'}],[{rank:1,difficulty:'foo'}]])assert.throws(()=>parseCorrection(JSON.stringify(bad),tags))
+console.log('OK: title, difficulty, conflict, reuse, metadata and AI validation')

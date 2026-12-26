@@ -37,9 +37,9 @@ function planUI(single = false) {
     if (ids.size > 1)
       return prompt(
         ids.size + ' 首歌还没配视频',
-        '批量选择谱面视频',
+        '打开素材库',
         () => jumpTo(x, 'multi'),
-        '文件名以排名开头，如 B50-曲名.mp4。',
+        '选择视频文件夹，按曲名或编号自动匹配。',
       );
     return prompt(
       positioned(x.p) ? '这段还缺原视频。' : '还没有可导出的片段。',

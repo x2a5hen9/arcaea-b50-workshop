@@ -67,6 +67,42 @@ def check(page, url, tmp):
     page.set_input_files('#media', video_file)
     page.wait_for_function('video.readyState>=2 && video.videoWidth===1920 && video.videoHeight===1080')
     assert abs(page.evaluate('video.duration') - 0.3) < 0.05
+    # A synthetic, blank atlas must never generate a plausible score or title.
+    page.evaluate("""async () => {
+      const a=document.createElement('canvas')
+      a.width=1920; a.height=1750
+      const blob=await new Promise(resolve=>a.toBlob(resolve))
+      await importBoard(new File([blob],'board.png',{type:'image/png'}))
+    }""")
+    assert page.evaluate('tracks.every(t=>!t.meta.name&&t.meta.score===null)')
+    page.click('#multi')
+    page.fill('#songName', 'Example')
+    page.select_option('#songDiff', 'ETR')
+    page.fill('#songScore', '9800000')
+    page.fill('#songConst', '10.5')
+    page.click('#applyMeta')
+    assert page.input_value('#songPtt') == '11.7000'
+    page.click('#aiBtn')
+    page.fill('#aiValue', '[{"rank":50,"name":"Edited"}]')
+    page.click('#aiApply')
+    assert page.evaluate('tracks[49].meta.name') == 'Example'
+    page.click('#aiApply')
+    assert page.evaluate('tracks[49].meta.name') == 'Edited'
+    page.evaluate("""async () => {
+      const names=['Edited [ETR 10].mp4','Edited [ETR 10] (1).mp4']
+      await ingest(names.map(name=>new File([],name)))
+    }""")
+    assert page.evaluate("matches[49].status==='重复视频' && movies.size===0")
+    with page.expect_download() as report:
+        page.click('#missingList')
+    assert 'B50　Edited　ETR　重复视频' in report.value.path().read_text('utf-8-sig')
+    page.keyboard.press('Escape')
+    with page.expect_download() as saved:
+        page.click('#save')
+    page.reload()
+    page.set_input_files('#project', saved.value.path())
+    page.wait_for_function("tracks[49].meta.name==='Edited' && !dirty")
+    assert page.evaluate('movies.size===0')
     assert not errors, errors
     print('OK:', url.name)
 

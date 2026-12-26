@@ -31,20 +31,27 @@ async function importBoard(file) {
   movies.clear();
   showMovie();
   atlas = a;
-  tracks = Array.from({ length: 50 }, clean);
+  tracks = recognize(atlas).map((meta) => ({ ...clean(), meta }));
+  resetMatches();
   $('player').value = '';
   dirty = true;
   go(50);
   $('format').textContent = w + ' × ' + h;
   $('status').textContent = '';
+  await reuseVideos();
 }
 pick('import', 'board', importBoard);
 window.ondragover = (e) => e.preventDefault();
 window.ondrop = async (e) => {
   e.preventDefault();
+  if (busy || document.querySelector('dialog[open]:not(#library)')) return;
+  if ($('library').open && ![...e.dataTransfer.files].some(isVideo)) return;
   if (e.dataTransfer.files.length)
     try {
-      await importBoard(e.dataTransfer.files[0]);
+      if (atlas && [...e.dataTransfer.files].some(isVideo)) {
+        await ingest([...e.dataTransfer.files]);
+        if (!$('library').open) openLibrary();
+      } else await importBoard(e.dataTransfer.files[0]);
     } catch (err) {
       msg(err.message);
     }
@@ -94,6 +101,8 @@ pick('load', 'project', async (f) => {
     )
       throw Error('第 ' + (i + 1) + ' 首的页数或排名有误');
     const item = clean();
+    if (!legacy && a.meta) item.meta = cleanMeta(a.meta);
+    if (legacy) item.meta = tracks[i].meta;
     if (Number.isInteger(a.rating) && a.rating >= 0 && a.rating <= 5) item.rating = a.rating;
     if (['16:9', '4:3'].includes(a.ratio)) item.ratio = a.ratio;
     if (a.manualRatio === true) item.manualRatio = true;
@@ -129,7 +138,15 @@ pick('load', 'project', async (f) => {
     return;
   studio();
   resetDownload();
-  if (!legacy) movies.clear();
+  if (!legacy) {
+    resetMatches();
+    if (a && list.some((t) => !t.meta)) {
+      const data = recognize(a);
+      fresh.forEach((t, i) => {
+        if (!list[i].meta) t.meta = data[i];
+      });
+    }
+  }
   clearMovie();
   tracks = fresh;
   atlas = a;
@@ -144,6 +161,7 @@ pick('load', 'project', async (f) => {
   $('status').textContent = legacy
     ? '已按排名导入旧版文字与星级。请检查长文案是否需要分页。'
     : '工程已打开。';
+  if (!legacy) await reuseVideos();
 });
 window.onbeforeunload = (e) => {
   if (dirty || busy) {

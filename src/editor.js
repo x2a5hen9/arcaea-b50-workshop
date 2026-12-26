@@ -5,7 +5,9 @@ function nav() {
   for (const el of $('nav').children) {
     const r = Number(el.dataset.r),
       done = tracks[r - 1].pages.some((p) => p.text.trim());
-    el.title = movies.get(r)?.name || '未匹配视频';
+    el.title = [tracks[r - 1].meta.name, movies.get(r)?.name || '未匹配视频']
+      .filter(Boolean)
+      .join(' · ');
     el.style.borderBottomColor = movies.has(r) ? '#82d3ec' : '';
     el.classList.toggle('active', r === rank);
     el.classList.toggle('ready', done);
@@ -24,7 +26,9 @@ function sync() {
   $('forward').disabled = pg === t.pages.length - 1;
   $('del').disabled = t.pages.length === 1;
   $('add').disabled = t.pages.length >= 20;
-  $('mode').textContent = atlas ? '预览' : '示例';
+  $('mode').textContent =
+    [t.meta.name, t.meta.difficulty].filter(Boolean).join(' · ') || (atlas ? '预览' : '示例');
+  $('multi').textContent = '素材库 · ' + movies.size + '/50';
   for (const k of ['ratio', 'theme', 'date']) $(k).value = t[k];
   $('review').value = t.pages[pg].text;
   Array.from($('stars').children)
