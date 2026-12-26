@@ -40,7 +40,7 @@ function sync() {
 }
 function go(r, p = 0) {
   previewTurn = null;
-  stopAt = null;
+  cancelPreview();
   video.pause();
   const change = rank !== r;
   rank = r;
@@ -61,7 +61,7 @@ for (let i = 1; i <= 6; i++) {
   b.title = i === 6 ? '清空' : i + ' 星';
   b.onclick = () => {
     track().rating = i % 6;
-    dirty = true;
+    markDirty();
     sync();
   };
   $('stars').append(b);
@@ -71,28 +71,31 @@ $('next').onclick = () => go(rank - 1);
 $('back').onclick = () => beginTurn(pg - 1);
 $('forward').onclick = () => beginTurn(pg + 1);
 $('add').onclick = () => {
-  track().pages.splice(pg + 1, 0, { text: '' });
-  dirty = true;
+  const { end } = track().pages[pg];
+  const page = { text: '' };
+  if (Number.isFinite(end)) page.start = end;
+  track().pages.splice(pg + 1, 0, page);
+  markDirty();
   go(rank, pg + 1);
   $('review').focus();
 };
 $('del').onclick = () => {
   if (track().pages[pg].text && !confirm('删除当前页的锐评？')) return;
   track().pages.splice(pg, 1);
-  dirty = true;
+  markDirty();
   go(rank, Math.max(0, pg - 1));
 };
 for (const k of ['ratio', 'date', 'theme'])
   $(k).onchange = () => {
     if (k === 'ratio') track().manualRatio = true;
     track()[k] = k === 'theme' ? Number($(k).value) : $(k).value;
-    dirty = true;
+    markDirty();
     hint();
     draw();
   };
 $('review').oninput = () => {
   track().pages[pg].text = $('review').value;
-  dirty = true;
+  markDirty();
   draw();
   nav();
 };

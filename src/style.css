@@ -1042,3 +1042,29 @@ dialog details {
     touch-action: manipulation;
   }
 }
+
+#draftRow {
+  margin: 0 0 14px;
+}
+#draftRow #discardDraft {
+  padding: 4px 7px;
+  color: #b7bbcf;
+}
+#untrimmed {
+  margin: 0 0 16px;
+}
+#untrimmed summary {
+  color: #ffcd94;
+}
+#untrimmed .row {
+  margin-top: 10px;
+  max-height: 152px;
+  overflow-y: auto;
+  gap: 6px;
+}
+#untrimmed button {
+  font-size: 13px;
+}
+#previewAll {
+  color: #d4c7fb;
+}

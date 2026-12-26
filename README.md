@@ -2,7 +2,7 @@
 
 在浏览器里把 Arcaea 分表、谱面片段和逐曲点评排成视频。文件留在本机，无需账号、后台服务或 API 密钥。
 
-**想做视频**　打开离线版里的 `B50模板工坊.html`，也可以在本仓库双击 [src/index.html](src/index.html)。用桌面版 Chrome 或 Edge 打开，点击「先试用示例」就能看布局。[使用说明](使用说明.txt) 介绍了选段、保存和导出。
+**想做视频**　打开离线版里的 `B50模板工坊.html`，也可以在本仓库双击 [src/index.html](src/index.html)。用桌面版 Chrome 或 Edge 打开，点击「看示例」就能看布局。[使用说明](使用说明.txt) 介绍了选段、保存和导出。
 
 **想改模板**　直接修改 `src/`，刷新开发页就能预览。导出的用户包是单文件 HTML 加使用说明和可选合成器。打包时会把 CSS、脚本、媒体库和许可正文内嵌到页面中。
 
@@ -18,7 +18,15 @@ python -B build.py
 - `dist/B50模板工坊-离线版-v版本号.zip` 是给玩家的离线包。每次只打包明确指定的四个文件。
 - 版本号取自 [VERSION](VERSION)。修改源码后请重新构建。请勿直接编辑生成的 HTML。
 
-同曲多页可点「连播」。上一页终点与下一页起点相等时，只翻点评，音画连续。时间不同则谱面和点评同步翻页。动效占用下一页开头最多 0.4 秒，不增加时长。PNG 仍为静态图片。
+## 选段与预览
+
+空格播放或暂停，I / O 标记起点和终点，方向键 ← / → 每次微调 1/60 秒，按住 Shift 每次移动 1 秒。
+
+加页自动接上页终点，起点可以改。上一页终点与下一页起点相等时，只翻点评，音画连续。时间不同则谱面和点评同步翻页。动效占用下一页开头最多 0.4 秒，不增加时长。PNG 仍为静态图片。
+
+配好多首后，点「从本曲连播」按排名从当前曲第一段播到 B1，跳过未选段和缺视频的页。导出时可展开漏选段的点评列表，点击跳到对应页。
+
+同一浏览器、同一路径保留最近一份草稿。首页点「继续上次编辑」恢复，视频需重选。清理浏览器数据会丢失草稿，重要工程请另存 JSON。
 
 ## 外观
 
@@ -49,7 +57,7 @@ python -B build.py
 | 曲目排序、页码、时间与连续片段 | [core/timeline.js](src/core/timeline.js) |
 | 全片外观、图片与外观文件 | [appearance.js](src/appearance.js) |
 | 视频排版、配色、文字和透明窗口 | [stage.js](src/stage.js) |
-| 工程状态、读写与旧版导入 | [state.js](src/state.js) 和 [project.js](src/project.js) |
+| 工程状态、读写与旧版导入 | [state.js](src/state.js)、[project.js](src/project.js)、[draft.js](src/draft.js) |
 | 逐曲编辑、播放与选段 | [editor.js](src/editor.js) 和 [media.js](src/media.js) |
 | 导出选项、叠图、MP4 | [dialog.js](src/export/dialog.js)、[images.js](src/export/images.js)、[movie.js](src/export/movie.js) |
 | 备用合成器 | [视频合成器.py](视频合成器.py)，需要 Tk 和 FFmpeg |

@@ -92,6 +92,7 @@ async function ingest(files, folder = false) {
     '已配 ' + movies.size + ' / 50 首。' + (movies.size < 50 ? '在素材库里查看未匹配项。' : '');
 }
 function openLibrary() {
+  cancelPreview();
   video.pause();
   refreshMatches();
   $('findSong').value = '';
@@ -256,7 +257,7 @@ async function correct(changes) {
     if (chartKey(m) !== chartKey(tracks[r - 1].meta)) pins.delete(r);
     tracks[r - 1].meta = m;
   }
-  dirty = true;
+  markDirty();
   const previous = new Map(movies);
   refreshMatches();
   if ([...movies].some(([r, f]) => previous.get(r) !== f)) await applyRatios(true);
@@ -329,7 +330,7 @@ async function chooseFile(file, r = inspecting) {
       a !== t.ratio
     ) {
       t.ratio = a;
-      dirty = true;
+      markDirty();
       sync();
       hint();
     }

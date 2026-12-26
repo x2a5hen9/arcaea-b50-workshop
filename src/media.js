@@ -1,5 +1,24 @@
 'use strict';
-let stopAt = null;
+let stopAt = null,
+  playingAll = false,
+  waitingForSong = false;
+function previewClips() {
+  return planClips(tracks, movies).filter((x) => x.r <= rank && x.file && validClip(x));
+}
+function previewButton() {
+  const btn = $('previewAll');
+  const clips = !playingAll && !video.hidden ? previewClips() : [];
+  btn.hidden = !playingAll && (clips[0]?.r !== rank || clips.at(-1)?.r === rank);
+  btn.textContent = playingAll ? '■ 停止连播' : '▶ 从本曲连播';
+}
+function cancelPreview() {
+  stopAt = null;
+  waitingForSong = false;
+  if (playingAll) {
+    playingAll = false;
+    previewButton();
+  }
+}
 function showTrim() {
   const p = track().pages[pg];
   $('clipIn').value = p.start ?? '';
@@ -20,7 +39,8 @@ function trimStatus() {
   const ok = x.start != null && x.end != null && !invalid && !tooLong;
   $('markIn').disabled = $('markOut').disabled = video.hidden || video.readyState < 1;
   $('audition').disabled = $('markIn').disabled || !ok;
-  $('audition').textContent = nextPreviewPage() >= 0 ? '▶ 连播' : '▶ 试看';
+  previewButton();
+  $('audition').textContent = nextPreviewPage() >= 0 ? '▶ 本曲连播' : '▶ 试看';
   $('span').textContent = invalid
     ? '终点须晚于起点'
     : tooLong
@@ -40,8 +60,8 @@ for (const [id, key] of [
     const page = track().pages[pg];
     if (input.value === '' || input.valueAsNumber < 0) delete page[key];
     else page[key] = input.valueAsNumber;
-    dirty = true;
-    stopAt = null;
+    markDirty();
+    cancelPreview();
     trimStatus();
   };
   $('mark' + id).onclick = () => {
@@ -58,10 +78,38 @@ function nextPreviewPage() {
   }
   return -1;
 }
+function playSequenceClip(clip) {
+  if (rank !== clip.r || pg !== clip.j) go(clip.r, clip.j);
+  playingAll = true;
+  previewButton();
+  if (video.readyState < 1) {
+    waitingForSong = true;
+    return;
+  }
+  startClip();
+}
+$('previewAll').onclick = () => {
+  if (playingAll) {
+    cancelPreview();
+    video.pause();
+    return;
+  }
+  const clips = previewClips();
+  if (!clips.length || clips[0].r !== rank) return msg('请先选好本曲片段。');
+  if (planClips(tracks, movies).some((x) => x.r <= rank && positioned(x.p) && !x.file))
+    msg('连播将跳过缺视频的曲目。');
+  playSequenceClip(clips[0]);
+};
 function advancePreview() {
-  const next = nextPreviewPage();
-  if (next < 0) {
-    stopAt = null;
+  const clip = playingAll && previewClips().find((x) => x.r < rank || x.j > pg);
+  if (clip && clip.r !== rank) {
+    playSequenceClip(clip);
+    return false;
+  }
+  const next = playingAll ? (clip?.j ?? -1) : nextPreviewPage();
+  if (next < 0 || track().pages[next].end > video.duration + 0.01) {
+    if (next >= 0) msg('选段超过视频时长');
+    cancelPreview();
     video.pause();
     draw();
     return false;
@@ -70,18 +118,29 @@ function advancePreview() {
   beginTurn(next, true);
   return true;
 }
-$('audition').onclick = async () => {
+$('audition').onclick = () => {
+  cancelPreview();
+  startClip();
+};
+async function startClip() {
   previewTurn = null;
   const p = track().pages[pg];
+  if (p.end > video.duration + 0.01 || p.start >= video.duration) {
+    cancelPreview();
+    video.pause();
+    msg('选段超过视频时长');
+    return;
+  }
   video.currentTime = p.start;
   stopAt = p.end;
   try {
     await video.play();
-  } catch {
-    stopAt = null;
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    cancelPreview();
     msg('无法播放该选段');
   }
-};
+}
 function aspect(v) {
   const a = v.videoWidth / v.videoHeight;
   return Math.abs(a - 16 / 9) < 0.03 ? '16:9' : Math.abs(a - 4 / 3) < 0.03 ? '4:3' : '';
@@ -127,7 +186,7 @@ $('mute').onclick = () => {
   $('mute').textContent = video.muted ? '取消静音' : '静音';
 };
 $('seek').oninput = () => {
-  stopAt = null;
+  cancelPreview();
   video.currentTime = Number($('seek').value);
   updatePlayer();
 };
@@ -135,12 +194,17 @@ video.ontimeupdate = updatePlayer;
 video.onloadedmetadata = () => {
   trimStatus();
   hint();
+  if (waitingForSong) {
+    waitingForSong = false;
+    startClip();
+    return;
+  }
   const t = track().pages[pg].start;
   if (Number.isFinite(t) && t < video.duration) video.currentTime = t;
 };
 video.onpause = () => {
   if (!video.paused) return;
-  if (!video.ended) stopAt = null;
+  // Keep the preview boundary when paused. Seeking or changing songs cancels it.
   $('play').textContent = '▶ 播放';
   updatePlayer();
 };
@@ -151,7 +215,8 @@ function clearMovie() {
   video.removeAttribute('src');
   video.load();
   video.hidden = $('remove').hidden = true;
-  stopAt = null;
+  cancelPreview();
+  $('play').textContent = '▶ 播放';
   trimStatus();
 }
 function showMovie() {
@@ -177,7 +242,7 @@ video.onerror = () => {
 video.onended = () => {
   if (stopAt !== null && advancePreview())
     video.play().catch(() => {
-      stopAt = null;
+      cancelPreview();
       msg('无法连播');
     });
 };
@@ -234,6 +299,7 @@ async function applyRatios(auto = false) {
     return;
   busy = true;
   abort = false;
+  cancelPreview();
   video.pause();
   const job = $('job'),
     title = job.querySelector('h2'),
@@ -264,7 +330,7 @@ async function applyRatios(auto = false) {
       if (t.manualRatio || t.ratio !== a) {
         delete t.manualRatio;
         t.ratio = a;
-        dirty = true;
+        markDirty();
       }
     }
     const wide = found.filter(([r]) => tracks[r - 1].ratio === '16:9').length;
@@ -286,3 +352,36 @@ async function applyRatios(auto = false) {
     sync();
   }
 }
+
+window.addEventListener('keydown', (e) => {
+  if (
+    e.defaultPrevented ||
+    e.ctrlKey ||
+    e.altKey ||
+    e.metaKey ||
+    e.isComposing ||
+    busy ||
+    video.hidden ||
+    video.readyState < 1 ||
+    document.body.classList.contains('home') ||
+    document.querySelector('dialog[open]') ||
+    e.target.isContentEditable ||
+    e.target.closest?.('textarea,select,input:not(#seek),summary,a')
+  )
+    return;
+  const key = e.key.toLowerCase();
+  if (key === 'arrowleft' || key === 'arrowright') {
+    if (!Number.isFinite(video.duration)) return;
+    e.preventDefault();
+    cancelPreview();
+    video.pause();
+    const step = (key === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / FPS);
+    video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + step));
+    updatePlayer();
+    return;
+  }
+  const id = key === ' ' ? 'play' : key === 'i' ? 'markIn' : key === 'o' ? 'markOut' : null;
+  if (!id) return;
+  e.preventDefault();
+  if (!e.repeat) $(id).click();
+});

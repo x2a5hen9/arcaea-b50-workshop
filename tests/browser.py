@@ -16,6 +16,20 @@ def check(page, url, tmp):
     page.goto(url.as_uri())
     page.click('#demo')
     page.fill('#review', '测试 **重点**')
+    page.fill('#clipOut','3.457')
+    page.click('#add')
+    assert page.input_value('#clipIn') == '3.457'
+    page.fill('#clipIn','4.1')
+    page.fill('#review','待选段')
+    page.click('#next')
+    page.click('#export')
+    page.click('#untrimmed summary')
+    assert page.locator('#untrimmed button').count() == 2
+    page.locator('#untrimmed button').last.click()
+    assert page.evaluate("rank===50 && pg===1 && document.activeElement===$('clipOut')")
+    assert page.input_value('#clipIn') == '4.1'
+    page.click('#del')
+    page.fill('#clipOut','')
     page.click('#add')
     page.fill('#review', '第二页')
     page.click('#lookTab')
@@ -122,6 +136,42 @@ def check(page, url, tmp):
     page.set_input_files('#media', video_file)
     page.wait_for_function('video.readyState>=2 && video.videoWidth===1920 && video.videoHeight===1080')
     assert abs(page.evaluate('video.duration') - 0.3) < 0.05
+    # Hotkeys leave typing alone and work after dragging the seek bar.
+    page.fill('#review','')
+    page.keyboard.type('I O')
+    assert page.input_value('#review') == 'I O'
+    assert page.evaluate("video.paused && track().pages[2].start===.05")
+    page.focus('#seek')
+    page.keyboard.press('Shift+ArrowLeft')
+    page.keyboard.press('i')
+    page.keyboard.press('ArrowRight')
+    page.keyboard.press('o')
+    assert float(page.input_value('#clipIn')) == 0
+    assert abs(float(page.input_value('#clipOut')) - 1 / 60) < .001
+    page.keyboard.press('Space')
+    page.wait_for_function('!video.paused')
+    page.keyboard.press('Space')
+    page.wait_for_function('video.paused')
+    # Play through a page turn and an end-of-file, skipping missing sources.
+    page.evaluate("""() => {
+      track().pages=[{start:0,end:.15,text:'A'},{start:.15,end:.3,text:'B'}]
+      tracks[48].pages=[{start:0,end:.2,text:'unmatched'}]
+      tracks[47].pages=[{start:.04,end:.24,text:'C'}]
+      movies.set(48,new File([movies.get(50)],'B48.mp4',{type:'video/mp4'}))
+      window.visited=[]
+      const originalSync=sync
+      sync=()=>{visited.push([rank,pg]);originalSync()}
+      go(50,1)
+    }""")
+    page.evaluate("""() => {
+      $('previewAll').click()
+      $('play').click()
+    }""")
+    page.wait_for_function("video.paused && playingAll && stopAt===.15")
+    page.keyboard.press('Space')
+    page.wait_for_function('rank===48 && !playingAll && video.paused && video.currentTime>=.23')
+    assert page.evaluate('visited.slice(-3)') == [[50,0],[50,1],[48,0]]
+    page.evaluate('go(50)')
     # A synthetic, blank atlas must never generate a plausible score or title.
     page.evaluate("""async () => {
       const a=document.createElement('canvas')
@@ -170,6 +220,19 @@ def check(page, url, tmp):
     page.set_input_files('#project', saved.value.path())
     page.wait_for_function("tracks[49].meta.name==='Edited' && !dirty")
     assert page.evaluate('movies.size===0')
+    page.fill('#review','自动恢复')
+    page.wait_for_function('draftTimer===null')
+    assert page.evaluate("async () => (await accessDraft('get')).tracks[49].pages[0].text") == '自动恢复'
+    page.fill('#review','自动恢复最后一笔')
+    page.reload()
+    page.click('#restoreDraft')
+    page.wait_for_function("!!atlas && dirty && tracks[49].meta.name==='Edited'")
+    assert page.input_value('#review') == '自动恢复最后一笔'
+    assert page.evaluate("movies.size===0 && look.ptt==='13.000' && !!look.Avatar")
+    page.reload()
+    page.click('#discardDraft')
+    page.wait_for_selector('#draftRow',state='hidden')
+    assert not page.evaluate("accessDraft('get')")
     assert not errors, errors
     print('OK:', url.name)
 

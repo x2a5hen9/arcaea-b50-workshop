@@ -4,6 +4,9 @@ const FPS = 60,
 function positioned(p) {
   return p.start != null && p.end != null && p.start < p.end;
 }
+function validClip({ p, n }) {
+  return positioned(p) && n >= 6 && n <= 108000;
+}
 function planClips(tracks, movies, selection) {
   const list = [];
   for (let r = 50; r >= 1; r--) {

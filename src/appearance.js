@@ -90,7 +90,7 @@ function syncLook() {
   $('pttValue').placeholder = look.Badge ? '使用图片' : '或填数值，如 13.000';
 }
 function appearanceChanged() {
-  dirty = true;
+  markDirty();
   resetDownload();
   draw();
 }

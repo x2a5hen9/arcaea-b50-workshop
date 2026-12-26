@@ -113,7 +113,7 @@ function beginTurn(target, automatic = false) {
   previewTurn = turn;
   pg = target;
   if (!automatic) {
-    stopAt = null;
+    cancelPreview();
     if (!continuous) video.pause();
   }
   if (both && !video.hidden && to.start < video.duration) {

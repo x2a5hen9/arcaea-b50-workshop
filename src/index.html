@@ -28,6 +28,12 @@
         <p>导入分表，选一段谱面，写下你的打法。</p>
         <button class="main" id="import">导入分表</button>
         <small>支持拖入 Yurisaki 5 × 10 原图</small>
+        <div class="row" id="draftRow" hidden>
+          <button id="restoreDraft" class="slim">继续上次编辑</button
+          ><button class="plain slim" id="discardDraft" aria-label="删除草稿" title="删除草稿">
+            ×
+          </button>
+        </div>
         <div class="row">
           <button id="load" class="plain">打开工程</button><i></i
           ><button id="demo" class="plain">看示例 →</button>
@@ -46,7 +52,8 @@
           <strong id="slot">B50</strong><span id="mode">示例</span><span id="format" hidden></span>
           <button class="plain" id="choose">全部曲目 ▾</button>
           <div class="sp"></div>
-          <button class="slim" id="prev">‹ 上一首</button
+          <button class="slim" id="previewAll" hidden>▶ 从本曲连播</button
+          ><button class="slim" id="prev">‹ 上一首</button
           ><button class="slim" id="next">下一首 ›</button>
         </div>
         <div id="stage">
@@ -55,7 +62,8 @@
         </div>
         <video id="clip" hidden playsinline></video>
         <div class="row" id="playerBar" hidden>
-          <button class="slim" id="play">▶ 播放</button><span id="now">00:00.00</span>
+          <button class="slim" id="play" title="空格">▶ 播放</button
+          ><span id="now">00:00.00</span>
           <input
             type="range"
             min="0"
@@ -107,7 +115,7 @@
             <span class="sp"></span><button class="slim" id="audition" disabled>▶ 试看</button>
           </div>
           <div class="bounds">
-            <button class="slim" id="markIn" disabled>设为起点</button
+            <button class="slim" id="markIn" title="I" disabled>设为起点</button
             ><input
               id="clipIn"
               type="number"
@@ -116,7 +124,7 @@
               step=".001"
               min="0"
             />
-            <button class="slim" id="markOut" disabled>设为终点</button
+            <button class="slim" id="markOut" title="O" disabled>设为终点</button
             ><input
               id="clipOut"
               type="number"
@@ -347,6 +355,10 @@
         ><button id="thisClip" aria-pressed="false">仅当前页</button>
       </div>
       <p id="scope"></p>
+      <details id="untrimmed" hidden>
+        <summary></summary>
+        <div class="row"></div>
+      </details>
       <button class="out main" id="makeMovie"></button>
       <small id="expNote"></small>
       <details id="otherExports">
@@ -375,11 +387,14 @@
       </details>
       <details>
         <summary>选段与翻页</summary>
-        <p>拖动进度条标记起止点，也可填秒数。首尾相接只翻点评，否则谱面一起翻。每首最多 20 页。</p>
+        <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
+        <p>加页自动接上页终点。首尾相接只翻点评，否则谱面一起翻。连播会跳过未选段或缺视频的页。</p>
       </details>
       <details>
         <summary>工程与外观</summary>
-        <p>工程保存成绩卡、外观、点评和时间。重开后请重新选视频。旧版逐曲工程需先导入对应分表。</p>
+        <p>
+          本机浏览器保留一份草稿。换设备前请保存工程，重开后重新选视频。旧版逐曲工程需先导入对应分表。
+        </p>
         <p>外观文件只含全片配色、背景、头像、署名和徽章。PTT 可填数字或上传图片。</p>
       </details>
       <details>
@@ -440,6 +455,7 @@
     <script src="search.js"></script>
     <script src="appearance.js"></script>
     <script src="project.js"></script>
+    <script src="draft.js"></script>
     <script src="export/images.js"></script>
     <script src="export/movie.js"></script>
     <script src="export/dialog.js"></script>

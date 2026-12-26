@@ -30,7 +30,7 @@ async function importBoard(file) {
   tracks = recognize(atlas).map((meta) => ({ ...clean(), meta }));
   resetMatches();
   switchEditor(false);
-  dirty = true;
+  markDirty();
   go(50);
   $('format').textContent = w + ' × ' + h;
   $('status').textContent = '';
@@ -71,16 +71,23 @@ function download(blob, name) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
-$('save').onclick = () => {
-  const json = JSON.stringify({
+// Cards are immutable for the lifetime of a board.
+const cardImages = new WeakMap();
+function projectData() {
+  if (atlas && !cardImages.has(atlas)) cardImages.set(atlas, atlas.toDataURL());
+  return {
     format: 'b50-overlay-v1',
     player: $('player').value,
     look: packLook(),
     rank,
     pg,
     tracks,
-    cards: atlas?.toDataURL() || null,
-  });
+    cards: cardImages.get(atlas) || null,
+  };
+}
+$('save').onclick = () => {
+  const json = JSON.stringify(projectData());
+  flushDraft();
   download(new Blob([json], { type: 'application/json' }), 'B50-叠图工程.json');
   dirty = false;
   msg('工程已保存，不含视频。');
@@ -88,6 +95,9 @@ $('save').onclick = () => {
 pick('load', 'project', async (f) => {
   if (f.size > 25000000) throw Error('工程文件过大');
   const data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
+  await openProject(data);
+});
+async function openProject(data, recovering = false) {
   if (data?.format === 'b50-look-v1') throw Error('请在「外观」里套用此文件。');
   if (!data || typeof data !== 'object') throw Error('工程文件无效');
   const legacy = Array.isArray(data.songs) && data.songs.length === 50 && data.version === 1;
@@ -157,7 +167,9 @@ pick('load', 'project', async (f) => {
   if (!legacy) setLook(style, data.player);
   switchEditor(false);
   const r = Number.isInteger(data.rank) && data.rank >= 1 && data.rank <= 50 ? data.rank : 50;
-  dirty = legacy;
+  cancelDraftTimer();
+  dirty = recovering;
+  if (legacy) markDirty();
   rank = r;
   pg = Number.isInteger(data.pg) && tracks[r - 1].pages[data.pg] ? data.pg : 0;
   showMovie();
@@ -167,7 +179,8 @@ pick('load', 'project', async (f) => {
     ? '已按排名导入旧版文字与星级。请检查长文案是否需要分页。'
     : '工程已打开。';
   if (!legacy) await reuseVideos();
-});
+  if (recovering) msg('已恢复草稿，视频请重新选择。');
+}
 window.onbeforeunload = (e) => {
   if (dirty || busy) {
     e.preventDefault();

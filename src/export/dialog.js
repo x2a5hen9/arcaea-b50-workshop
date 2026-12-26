@@ -14,7 +14,29 @@ function jumpTo(x, el) {
     $(el).scrollIntoView({ block: 'nearest' });
   }
 }
+function checkReviews(single) {
+  const box = $('untrimmed'),
+    links = box.querySelector('.row');
+  links.replaceChildren();
+  box.open = false;
+  if (!single) {
+    for (let r = tracks.length; r >= 1; r--) {
+      const pages = tracks[r - 1].pages;
+      for (const [j, p] of pages.entries()) {
+        if (!p.text.trim() || positioned(p)) continue;
+        const b = document.createElement('button');
+        b.className = 'slim';
+        b.textContent = 'B' + r + (pages.length > 1 ? ' · 第' + (j + 1) + '页' : '');
+        b.onclick = () => jumpTo({ r, j }, p.start == null ? 'clipIn' : 'clipOut');
+        links.append(b);
+      }
+    }
+  }
+  box.hidden = !links.childElementCount;
+  box.querySelector('summary').textContent = links.childElementCount + ' 页点评未选好片段';
+}
 function planUI(single = false) {
+  checkReviews(single);
   currentOnly = single;
   $('thisClip').textContent =
     '当前页 · B' + rank + (track().pages.length > 1 ? ' 第' + (pg + 1) + '页' : '');
@@ -48,7 +70,7 @@ function planUI(single = false) {
       () => jumpTo(x, 'pick'),
     );
   }
-  const bad = list.find((x) => !positioned(x.p) || x.n < 6 || x.n > 108000);
+  const bad = list.find((x) => !validClip(x));
   if (!list.length || bad) {
     const x = bad || first,
       empty = x.p.start == null && x.p.end == null;
@@ -89,6 +111,7 @@ function planUI(single = false) {
   );
 }
 $('export').onclick = () => {
+  cancelPreview();
   video.pause();
   $('otherExports').open = false;
   $('rangeTabs').hidden = !pagePlan(false).length;
