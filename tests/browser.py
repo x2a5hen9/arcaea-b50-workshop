@@ -84,6 +84,10 @@ def check(page, url, tmp):
     page.fill('#review', '第二页')
     page.click('#lookTab')
     assert not page.is_visible('#editPanel')
+    assert not page.is_checked('#introOn') and not page.is_checked('#chaptersOn')
+    page.check('#introOn')
+    page.check('#chaptersOn')
+    page.fill('#introText','测试片头')
     page.fill('#player', 'Player')
     page.fill('#pttValue', '13')
     page.locator('#swatches button').last.click()
@@ -98,17 +102,29 @@ def check(page, url, tmp):
     }""")
     assert page.is_disabled('#pttValue')
     assert page.evaluate('look.Avatar.width===320 && look.Badge.width===480 && look.Bg.width===1920')
+    page.evaluate("""async () => {
+      const c=document.createElement('canvas');c.width=2360;c.height=1640
+      const ctx=c.getContext('2d');ctx.fillStyle='#fb1172';ctx.fillRect(56,651,692,692)
+      const blob=await new Promise(resolve=>c.toBlob(resolve))
+      await changeArt(new File([blob],'result.png',{type:'image/png'}))
+    }""")
+    page.click('#tryTitle')
+    assert page.is_visible('#titles')
+    page.click('#tryTitle')
+    assert not page.is_visible('#titles')
     page.click('#clearBadge')
     assert page.input_value('#pttValue') == '13.000'
     page.locator('#bgOpacity').fill('100')
     with page.expect_download() as preset:
         page.click('#saveLook')
-    assert '第二页' not in preset.value.path().read_text('utf-8')
+    preset_text = preset.value.path().read_text('utf-8')
+    assert '第二页' not in preset_text and '"cover"' not in preset_text
     page.click('#resetLook')
     assert page.input_value('#player') == ''
     page.set_input_files('#lookJson', preset.value.path())
     page.wait_for_function("look.ptt==='13.000' && look.palette===4 && look.opacity===100 && !!look.Avatar")
     assert page.input_value('#player') == 'Player'
+    assert page.input_value('#introText')=='测试片头' and page.is_checked('#chaptersOn')
     assert page.evaluate("""() => {
       const ctx=render(50,0).getContext('2d')
       return ctx.getImageData(8,500,1,1).data[1]>120 && !ctx.getImageData(600,500,1,1).data[3]
@@ -120,6 +136,12 @@ def check(page, url, tmp):
     page.set_input_files('#project', saved.value.path())
     page.wait_for_function("tracks[49].pages[1].text==='第二页'&&!dirty")
     assert page.evaluate("look.ptt==='13.000' && look.palette===4 && !!look.Bg")
+    assert page.evaluate("look.title==='测试片头' && jackets.has(track()) && !!track().cover")
+    assert page.evaluate("""() => {
+      const ctx=$('titles').getContext('2d')
+      paintTitle(ctx,titleScene(leadFor(50,null,look)),322)
+      return ctx.getImageData(451,540,1,1).data[0]>235
+    }""")
     page.click('#export')
     page.click('#otherExports summary')
     with page.expect_download(timeout=45000) as archive:
@@ -156,12 +178,43 @@ def check(page, url, tmp):
     page.fill('#clipIn', '0.1')
     page.fill('#clipOut', '0.4')
     page.click('#export')
+    assert '6.7 秒' in page.inner_text('#scope')
     page.click('#thisClip')
+    assert page.inner_text('#scope')=='0.3 秒'
     with page.expect_download(timeout=20000) as movie:
         page.click('#makeMovie')
     video_file = tmp / 'test.mp4'
     movie.value.save_as(video_file)
     assert video_file.read_bytes()[4:8] == b'ftyp'
+    if url.name == 'index.html':
+        # Check the full MP4 path, including a source shorter than the lead-in.
+        page.click('#export')
+        with page.expect_download(timeout=60000) as titled:
+            page.click('#makeMovie')
+        page.evaluate("""() => {
+          const input=document.createElement('input')
+          input.id='verifyMovie';input.type='file';document.body.append(input)
+        }""")
+        page.set_input_files('#verifyMovie', titled.value.path())
+        assert page.evaluate("""async () => {
+          const M=Mediabunny
+          const input=new M.Input({formats:M.ALL_FORMATS,source:new M.BlobSource($('verifyMovie').files[0])})
+          try {
+            const v=await input.getPrimaryVideoTrack(), a=await input.getPrimaryAudioTrack()
+            return (await v.computePacketStats()).packetCount===402 &&
+              Math.abs(await a.computeDuration()-6.7)<.05
+          } finally {input.dispose()}
+        }""")
+    page.click('#previewAll')
+    page.wait_for_function('!!titlePreview && !titlePreview.demo')
+    page.click('#play')
+    assert page.evaluate('!!titlePreview.paused')
+    page.click('#previewAll')
+    assert page.evaluate("!titlePreview && !playingAll && video.volume===1 && $('titles').hidden")
+    page.click('#lookTab')
+    page.uncheck('#introOn')
+    page.uncheck('#chaptersOn')
+    page.click('#editTab')
     # One continuous page, then a jump. The two turns must not add any frames.
     page.evaluate("""() => {
       track().pages=[

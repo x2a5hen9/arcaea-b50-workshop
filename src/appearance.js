@@ -1,7 +1,17 @@
 'use strict';
 const imageSlots = { Bg: [1920, 1080], Avatar: [320, 320], Badge: [480, 320] };
 function defaultLook() {
-  return { palette: -1, opacity: 75, ptt: '', Bg: null, Avatar: null, Badge: null };
+  return {
+    palette: -1,
+    opacity: 75,
+    ptt: '',
+    intro: false,
+    chapters: false,
+    title: '',
+    Bg: null,
+    Avatar: null,
+    Badge: null,
+  };
 }
 let look = defaultLook();
 const loading = new Map();
@@ -11,10 +21,14 @@ function pictureState() {
 function switchEditor(showLook) {
   $('editPanel').hidden = showLook;
   $('lookPanel').hidden = !showLook;
+  if (showLook) syncArt();
   $('lookTab').setAttribute('aria-pressed', String(showLook));
   $('editTab').setAttribute('aria-pressed', String(!showLook));
 }
-$('editTab').onclick = () => switchEditor(false);
+$('editTab').onclick = () => {
+  if (titlePreview?.demo) cancelPreview();
+  switchEditor(false);
+};
 $('lookTab').onclick = () => switchEditor(true);
 function pttLabel(value) {
   const s = String(value ?? '').trim();
@@ -24,7 +38,14 @@ function pttLabel(value) {
   return Number(s).toFixed(3);
 }
 function packLook() {
-  const settings = { palette: look.palette, opacity: look.opacity, ptt: look.ptt };
+  const settings = {
+    palette: look.palette,
+    opacity: look.opacity,
+    ptt: look.ptt,
+    intro: look.intro,
+    chapters: look.chapters,
+    title: look.title,
+  };
   for (const k of Object.keys(imageSlots)) settings[k] = look[k]?.src || null;
   return settings;
 }
@@ -43,6 +64,10 @@ async function unpackLook(raw) {
   result.palette = raw.palette;
   result.opacity = raw.opacity;
   result.ptt = pttLabel(raw.ptt);
+  result.intro = raw.intro === true;
+  result.chapters = raw.chapters === true;
+  result.title =
+    typeof raw.title === 'string' ? raw.title.replace(/[\r\n]/g, ' ').slice(0, 32) : '';
   for (const [slot, [w, h]] of Object.entries(imageSlots)) {
     const data = raw[slot];
     if (data == null) continue;
@@ -64,9 +89,15 @@ function setLook(next, player) {
   look = next;
   $('player').value = String(player ?? '').slice(0, 28);
   $('bgOpacity').value = look.opacity;
+  syncArt();
   syncLook();
 }
 function syncLook() {
+  $('introOn').checked = look.intro;
+  $('chaptersOn').checked = look.chapters;
+  $('introText').value = look.title;
+  $('introText').hidden = !look.intro;
+  $('tryTitle').disabled = !look.intro && !look.chapters;
   const idx = look.palette;
   $('lookName').textContent = $('theme').options[idx + 1].textContent;
   $('theme').parentElement.hidden = idx !== -1;
@@ -89,7 +120,27 @@ function syncLook() {
   $('pttValue').value = look.Badge ? '' : look.ptt;
   $('pttValue').placeholder = look.Badge ? '使用图片' : '或填数值，如 13.000';
 }
+for (const [id, key] of [
+  ['introOn', 'intro'],
+  ['chaptersOn', 'chapters'],
+]) {
+  $(id).onchange = () => {
+    look[key] = $(id).checked;
+    syncArt();
+    syncLook();
+    appearanceChanged();
+  };
+}
+$('introText').oninput = () => {
+  look.title = $('introText').value;
+  appearanceChanged();
+};
 function appearanceChanged() {
+  if (titlePreview) {
+    cancelPreview();
+    video.pause();
+  }
+  previewButton();
   markDirty();
   resetDownload();
   draw();

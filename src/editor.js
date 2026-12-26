@@ -16,6 +16,7 @@ function nav() {
   $('count').textContent = total + ' / 50 首已写';
 }
 function sync() {
+  syncArt();
   const t = track();
   $('pages').hidden = t.pages.length === 1;
   $('slot').textContent = 'B' + rank;

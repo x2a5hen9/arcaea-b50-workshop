@@ -64,3 +64,18 @@ function pageRuns(list) {
   }
   return runs;
 }
+
+// Lead-ins are extra frames. They never consume the selected footage or split a page run.
+const chapterOf = (r) => Math.floor((50 - r) / 10);
+const chapterNames = ['I', 'II', 'III', 'IV', 'V'];
+function leadFor(r, prev, settings) {
+  const intro = prev == null && settings.intro ? FPS * 4 : 0;
+  const chapter = settings.chapters && (prev == null || chapterOf(prev) !== chapterOf(r)) ? 144 : 0;
+  return { r, intro, chapter, n: intro + chapter };
+}
+function withLeads(list, settings) {
+  return list.map((x, i) => ({ ...x, lead: leadFor(x.r, list[i - 1]?.r, settings) }));
+}
+function movieFrames(list) {
+  return list.reduce((n, clip) => n + clip.n + (clip.lead?.n || 0), 0);
+}

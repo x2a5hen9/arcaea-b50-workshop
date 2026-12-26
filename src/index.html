@@ -59,6 +59,13 @@
         <div id="stage">
           <canvas id="preview" width="1920" height="1080"></canvas>
           <button id="dropVideo">＋ 选择谱面视频</button>
+          <canvas
+            id="titles"
+            width="1920"
+            height="1080"
+            hidden
+            aria-label="片头与章节预览"
+          ></canvas>
         </div>
         <video id="clip" hidden playsinline></video>
         <div class="row" id="playerBar" hidden>
@@ -199,6 +206,27 @@
             <span class="sp"></span><small id="lookName"></small>
           </div>
           <div id="swatches" role="group" aria-label="全片配色"></div>
+          <hr />
+          <div class="row" id="titleSettings">
+            <label><input type="checkbox" id="introOn" />片头</label>
+            <label><input type="checkbox" id="chaptersOn" />章节转场</label>
+            <button class="plain slim" id="tryTitle" disabled>▶ 预览</button>
+          </div>
+          <input
+            id="introText"
+            type="text"
+            maxlength="32"
+            placeholder="Arcaea 逐曲分析"
+            aria-label="片头标题"
+            hidden
+          />
+          <div class="row" id="artRow" hidden>
+            <button class="slim" id="pickArt" title="方形曲绘或 2360 × 1640 结算截图">
+              <canvas id="artIcon" width="68" height="68"></canvas><span id="artLabel"></span>
+            </button>
+            <button class="slim plain" id="resetArt" hidden>还原</button>
+            <input type="file" id="artFile" accept="image/jpeg,image/png,image/webp" hidden />
+          </div>
           <hr />
           <div class="row">
             <h2>背景</h2>
@@ -413,7 +441,11 @@
         <p>
           本机浏览器保留一份草稿。换设备前请保存工程，重开后重新选视频。旧版逐曲工程需先导入对应分表。
         </p>
-        <p>外观文件只含全片配色、背景、头像、署名和徽章。PTT 可填数字或上传图片。</p>
+        <p>
+          「外观」可开关片头和章节转场。每十首一章，跳过空章。仅连播和整片 MP4
+          使用，音频取自选段之前。
+        </p>
+        <p>外观文件可复用配色、图片、署名、PTT 和片头设置。</p>
       </details>
       <details>
         <summary>导出视频</summary>
@@ -472,7 +504,9 @@
     <script src="trim.js"></script>
     <script src="library.js"></script>
     <script src="search.js"></script>
+    <script src="jackets.js"></script>
     <script src="appearance.js"></script>
+    <script src="titles.js"></script>
     <script src="project.js"></script>
     <script src="draft.js"></script>
     <script src="export/images.js"></script>

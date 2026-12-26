@@ -93,7 +93,7 @@ $('save').onclick = () => {
   msg('工程已保存，不含视频。');
 };
 pick('load', 'project', async (f) => {
-  if (f.size > 25000000) throw Error('工程文件过大');
+  if (f.size > 52000000) throw Error('工程文件过大');
   const data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
   await openProject(data);
 });
@@ -129,6 +129,7 @@ async function openProject(data, recovering = false) {
     });
     return item;
   });
+  if (!legacy) await restoreJackets(list, fresh);
   const style = legacy ? null : await unpackLook(data.look);
   let a = legacy ? atlas : null;
   if (!legacy && data.cards) {

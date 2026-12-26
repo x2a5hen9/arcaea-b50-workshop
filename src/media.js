@@ -8,10 +8,13 @@ function previewClips() {
 function previewButton() {
   const btn = $('previewAll');
   const clips = !playingAll && !video.hidden ? previewClips() : [];
-  btn.hidden = !playingAll && (clips[0]?.r !== rank || clips.at(-1)?.r === rank);
+  btn.hidden =
+    !playingAll &&
+    (clips[0]?.r !== rank || (clips.at(-1)?.r === rank && !look.intro && !look.chapters));
   btn.textContent = playingAll ? '■ 停止连播' : '▶ 从本曲连播';
 }
 function cancelPreview() {
+  stopTitle();
   stopAt = null;
   waitingForSong = false;
   if (playingAll) {
@@ -78,11 +81,18 @@ function nextPreviewPage() {
   }
   return -1;
 }
-function playSequenceClip(clip) {
+function playSequenceClip(clip, prev = null) {
+  const lead = leadFor(clip.r, prev, look);
+  const scene = lead.n ? titleScene(lead, prev != null ? copySheet(C) : null) : null;
   if (rank !== clip.r || pg !== clip.j) go(clip.r, clip.j);
+  pendingTitle = scene;
   playingAll = true;
   previewButton();
   if (video.readyState < 1) {
+    if (scene) {
+      $('titles').hidden = false;
+      paintTitle($('titles').getContext('2d'), scene, 0);
+    }
     waitingForSong = true;
     return;
   }
@@ -98,12 +108,13 @@ $('previewAll').onclick = () => {
   if (!clips.length || clips[0].r !== rank) return msg('请先选好本曲片段。');
   if (planClips(tracks, movies).some((x) => x.r <= rank && positioned(x.p) && !x.file))
     msg('连播将跳过缺视频的曲目。');
+  cancelPreview();
   playSequenceClip(clips[0]);
 };
 function advancePreview() {
   const clip = playingAll && previewClips().find((x) => x.r < rank || x.j > pg);
   if (clip && clip.r !== rank) {
-    playSequenceClip(clip);
+    playSequenceClip(clip, rank);
     return false;
   }
   const next = playingAll ? (clip?.j ?? -1) : nextPreviewPage();
@@ -131,8 +142,14 @@ async function startClip() {
     msg('选段超过视频时长');
     return;
   }
-  video.currentTime = p.start;
   stopAt = p.end;
+  if (pendingTitle) {
+    const scene = pendingTitle;
+    pendingTitle = null;
+    previewTitle(scene);
+    return;
+  }
+  video.currentTime = p.start;
   try {
     await video.play();
   } catch (e) {
@@ -166,6 +183,7 @@ function updatePlayer() {
   updateTimeline(duration, time);
 }
 $('play').onclick = async () => {
+  if (toggleTitlePause()) return;
   if (video.paused) {
     try {
       await video.play();
@@ -198,7 +216,7 @@ video.onloadedmetadata = () => {
 video.onpause = () => {
   if (!video.paused) return;
   // Keep the preview boundary when paused. Seeking or changing songs cancels it.
-  $('play').textContent = '▶ 播放';
+  if (!titlePreview || titlePreview.demo || titlePreview.playing) $('play').textContent = '▶ 播放';
   updatePlayer();
 };
 function clearMovie() {

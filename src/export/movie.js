@@ -4,9 +4,14 @@ function checkStop() {
   if (abort) throw new DOMException('已取消导出', 'AbortError');
 }
 async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
-  const start = x.p.start,
-    frames = x.n;
-  const source = audio ? new M.AudioBufferSink(audio).buffers(start, start + frames / FPS) : null;
+  const extra = x.lead?.n || 0;
+  const start = x.p.start - extra / FPS,
+    frames = x.n + extra;
+  // A short source contributes silence up front. Never borrow from the previous song.
+  const head = Math.max(0, Math.round(-start * SR));
+  const source = audio
+    ? new M.AudioBufferSink(audio).buffers(Math.max(0, start), start + frames / FPS)
+    : null;
   let item = null;
   try {
     for (let k = 0; k < frames; k += 120) {
@@ -37,7 +42,12 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
       const edge = Math.min(3360, Math.floor((frames * 800) / 3));
       for (let c = 0; c < 2; c++) {
         const pcm = data.getChannelData(c);
-        if (!k && fadeIn) for (let i = 0; i < edge; i++) pcm[i] *= i / edge;
+        if (fadeIn) {
+          const ramp = extra ? Math.min(28800, Math.floor((frames * 800 - head) / 3)) : edge;
+          const offset = k * 800 - head;
+          for (let i = Math.max(0, -offset); i < Math.min(length, ramp - offset); i++)
+            pcm[i] *= (i + offset) / ramp;
+        }
         if (fadeOut && k * 800 + length > frames * 800 - edge) {
           for (let i = 0; i < Math.min(edge, length); i++)
             pcm[length - 1 - i] *= Math.min(1, (frames * 800 - (k * 800 + length) + i) / edge);
@@ -154,7 +164,37 @@ async function makeMP4(list, total) {
         turn = null;
       let f = 0,
         seen = false;
+      const lead = x.lead?.n || 0;
+      const blend = lead ? Math.min(15, Math.floor(x.steps[0].clip.n / 3)) : 0;
+      let outgoing = null,
+        runFrame = 0;
+      async function emitFrame(keyFrame) {
+        if (runFrame % 120 === 0) {
+          step = '合成声音';
+          await sound.add((await audio.next()).value);
+          step = '合成视频';
+        }
+        await pictures.add(frames / FPS, 1 / FPS, { keyFrame });
+        frames++;
+        runFrame++;
+        if (performance.now() - last > 120) {
+          progress.value = frames;
+          info.textContent = desc + '　·　' + Math.floor((frames / total) * 100) + '%';
+          await new Promise((r) => setTimeout(r, 0));
+          last = performance.now();
+        }
+      }
       try {
+        if (lead) {
+          const scene = titleScene(x.lead, frames ? copySheet(screen) : null);
+          for (let i = 0; i < lead; i++) {
+            checkStop();
+            desc = i < x.lead.intro ? '片头' : '章节 ' + chapterNames[chapterOf(x.r)];
+            paintTitle(ctx, scene, i);
+            await emitFrame(i === 0 || i === x.lead.intro);
+          }
+          outgoing = copySheet(screen);
+        }
         for await (const sample of sink.samplesAtTimestamps(times())) {
           try {
             checkStop();
@@ -175,7 +215,7 @@ async function makeMP4(list, total) {
               info.textContent = desc;
             }
             // Restore the incoming layout under each moving fold and once on completion.
-            if (!f || turn) {
+            if (!f || turn || outgoing) {
               ctx.fillStyle = 'black';
               ctx.fillRect(0, 0, 1920, 1080);
               ctx.drawImage(plate, 0, 0);
@@ -200,20 +240,17 @@ async function makeMP4(list, total) {
             if (t >= 1) turn = null;
             else drawTurn(ctx, turn.old, tracks[x.r - 1], t, turn.both);
           }
-          if (f % 120 === 0) {
-            step = '合成声音';
-            await sound.add((await audio.next()).value);
-            step = '合成视频';
+          if (outgoing) {
+            if (f >= blend) outgoing = null;
+            else {
+              ctx.save();
+              ctx.globalAlpha = 1 - easeTitle((f + 1) / blend);
+              ctx.drawImage(outgoing, 0, 0);
+              ctx.restore();
+            }
           }
-          await pictures.add(frames / FPS, 1 / FPS, { keyFrame: f === 0 });
+          await emitFrame(f === 0);
           f++;
-          frames++;
-          if (performance.now() - last > 120) {
-            progress.value = frames;
-            info.textContent = desc + '　·　' + Math.floor((frames / total) * 100) + '%';
-            await new Promise((r) => setTimeout(r, 0));
-            last = performance.now();
-          }
         }
       } finally {
         await audio.return();

@@ -42,7 +42,7 @@ function planUI(single = false) {
     '当前页 · B' + rank + (track().pages.length > 1 ? ' 第' + (pg + 1) + '页' : '');
   $('thisClip').setAttribute('aria-pressed', String(single));
   $('allClips').setAttribute('aria-pressed', String(!single));
-  const list = pagePlan(single),
+  const list = single ? pagePlan(true) : withLeads(pagePlan(false), look),
     btn = $('makeMovie'),
     note = $('expNote');
   function prompt(title, label, action, caption = '') {
@@ -85,7 +85,7 @@ function planUI(single = false) {
   }
   if (single && over)
     return prompt('当前页的点评太长了。', '去修改点评', () => jumpTo(first, 'review'));
-  const total = list.reduce((a, x) => a + x.n, 0),
+  const total = movieFrames(list),
     count = new Set(list.map((x) => x.r)).size;
   const title = single
     ? clockText(total / 60)
@@ -105,6 +105,8 @@ function planUI(single = false) {
     '导出 MP4',
     () => makeMP4(list, total),
     '1080p · 60 帧 · 保留原声' +
+      (!single && look.intro ? ' · 片头' : '') +
+      (!single && look.chapters ? ' · 章节转场' : '') +
       (!single && list.length < tracks.reduce((n, t) => n + t.pages.length, 0)
         ? ' · 仅导出已选段'
         : ''),

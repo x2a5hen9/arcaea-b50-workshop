@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const rules = ['boards','patterns','recognition','metadata','matching','search','timeline'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames } = vm.runInNewContext(
-  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames})'
+const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf } = vm.runInNewContext(
+  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -49,6 +49,16 @@ assert.equal(cut,73.679)
 assert.equal(clipFrames(span.start,cut)+clipFrames(cut,span.end),clipFrames(span.start,span.end))
 assert.equal(splitPoint({start:0,end:.2},.1),.1)
 assert.equal(planClips(tracks, group, {rank: 50, pg: 1})[0].j, 1);
+const chapters=[50,50,41,40,31,19,10,1].map(r=>({r,n:60}))
+assert.deepEqual(chapters.map(x=>chapterOf(x.r)),[0,0,0,1,1,3,4,4])
+const show=withLeads(chapters,{intro:true,chapters:true})
+assert.deepEqual(Array.from(show,x=>x.lead.n),[384,0,0,144,0,144,144,0])
+assert.equal(movieFrames(show),8*60+240+144*4)
+assert.equal(movieFrames(withLeads(chapters,{})),480)
+assert.equal(movieFrames(withLeads(chapters,{chapters:true})),480+144*4)
+assert.equal(movieFrames(withLeads(chapters,{intro:true})),720)
+assert.equal(movieFrames(withLeads([],{intro:true,chapters:true})),0)
+assert.equal(pageRuns(withLeads(clips,{intro:true,chapters:true}))[0].n,108)
 console.log('OK: board crop, file matching, clip order, timing and page selection');
 
 // A previous B number is not an identity when the title is known.

@@ -284,7 +284,7 @@ function drawPtt(x, y, value, d, m) {
 }
 function draw(r = rank, j = pg, live = true) {
   const row = tracks[r - 1],
-    ch = Math.floor((50 - r) / 10),
+    ch = chapterOf(r),
     theme = look.palette >= 0 ? look.palette : row.theme < 0 ? ch : row.theme;
   const [a, b, d, m, ink, paper] = palettes[theme],
     height = row.ratio === '4:3' ? 840 : 630,
@@ -339,7 +339,7 @@ function draw(r = rank, j = pg, live = true) {
       i < r ? m : m + '42',
     );
   }
-  text('CHAPTER  ' + ['I', 'II', 'III', 'IV', 'V'][ch], 1860, 56, 28, ink, 'right', true);
+  text('CHAPTER  ' + chapterNames[ch], 1860, 56, 28, ink, 'right', true);
   // Exact transparent footage aperture, using integer coordinates.
   box(48, Y - 12, 1144, height + 24, paper + 'ae', 12);
   for (let i of [0, 1])
