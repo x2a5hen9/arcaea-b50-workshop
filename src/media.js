@@ -31,6 +31,7 @@ function showTrim() {
   trimStatus();
 }
 function trimStatus() {
+  syncPageUndo();
   $('playerBar').hidden = video.hidden;
   $('dropVideo').hidden = !video.hidden || !atlas;
   updatePlayer();

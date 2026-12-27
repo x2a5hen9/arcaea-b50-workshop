@@ -173,7 +173,13 @@
           </div>
           <button id="undoDelete" class="slim plain" hidden>撤销删页</button>
           <textarea id="review" rows="4" maxlength="1800" placeholder="写下打法或感受…"></textarea>
-          <div id="hint"></div>
+          <div class="row">
+            <span id="hint"></span>
+            <button id="autoPages" class="slim" title="按文长分配原选段，视频连续播放" hidden>
+              自动分页
+            </button>
+            <button id="undoPages" class="slim plain" hidden>撤销分页</button>
+          </div>
           <div class="row">
             <small>推荐</small>
             <div id="stars"></div>
@@ -583,6 +589,7 @@
     <script src="stage.js"></script>
     <script src="turn.js"></script>
     <script src="editor.js"></script>
+    <script src="pagination.js"></script>
     <script src="media.js"></script>
     <script src="trim.js"></script>
     <script src="library.js"></script>

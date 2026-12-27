@@ -221,6 +221,65 @@ def check_replay(page):
     page.click('#editTab')
 
 
+def check_pagination(page):
+    page.click('#editTab')
+    page.evaluate("""() => {
+        tracks[49].pages=[{text:'before'},{text:'',start:12.025,end:32.82},{text:'after'}]
+        go(50,1)
+    }""")
+    assert not page.is_visible('#autoPages')
+    long = '\n'.join(['第一个交互要注意 **换手**。'] * 7 + ['FAR 以后接回地面。'] * 7)
+    page.fill('#review',long)
+    assert page.is_visible('#autoPages')
+    page.click('#autoPages')
+    parts = page.evaluate('track().pages')
+    assert len(parts)==4 and parts[0]=={'text':'before'} and parts[-1]=={'text':'after'}
+    assert parts[1]['start']==12.025 and parts[1]['end']==parts[2]['start'] and parts[2]['end']==32.82
+    assert '\n'.join(x['text'] for x in parts[1:3])==long
+    assert page.evaluate('pageRuns(pagePlan(false)).find(x=>x.r===50).steps.length===2')
+    page.click('#forward')
+    page.click('#undoPages')
+    assert page.input_value('#review')==long
+    assert page.evaluate('track().pages[1]')==dict(text=long,start=12.025,end=32.82)
+    page.fill('#clipOut','12.15')
+    page.click('#autoPages')
+    assert page.evaluate('track().pages.length===3')
+    page.fill('#clipOut','')
+    page.fill('#clipIn','')
+    page.click('#autoPages')
+    assert page.evaluate("track().pages.every(p=>p.start==null && p.end==null)")
+    page.fill('#review','保留这次修改')
+    assert not page.is_visible('#undoPages')
+    page.fill('#review',long)
+    page.click('#autoPages')
+    page.fill('#clipIn','0.5')
+    assert not page.is_visible('#undoPages')
+    assert page.evaluate("""() => {
+        const text='**'+'地面'.repeat(265)+'**'
+        const pages=paginateReview({text,start:7.025,end:7.325},20)
+        const timed=pages.every((p,i)=>clipFrames(p.start,p.end)===6 &&
+            (!i || touching(pages[i-1],p)))
+        const rows=pages.map(p=>layoutNote(p).lines)
+        return timed && pages.length===3 && rows.every(a=>a.length<=11) &&
+          rows.flat(2).every(ch=>ch[2]) && rows.flat(2).map(ch=>ch[0]).join('')===text.slice(2,-2)
+    }""")
+    page.evaluate("""() => {
+        tracks[49].pages=Array.from({length:20},()=>({text:''}))
+        tracks[49].pages[19].text='长'.repeat(410)
+        go(49)
+        window.encodedPages=0
+        const old=encodePage
+        encodePage=c=>{encodedPages++;return old(c)}
+    }""")
+    page.click('#export')
+    page.click('#otherExports summary')
+    page.click('#batch')
+    assert page.evaluate("encodedPages===0 && rank===50 && pg===19 && document.activeElement===$('review')")
+    page.click('#autoPages')
+    assert page.evaluate("track().pages.length===20 && track().pages[19].text.length===410")
+    assert '20 页' in page.inner_text('#toast')
+
+
 def check_art(page):
     assert page.evaluate("""async () => {
       const c=document.createElement('canvas')
@@ -570,6 +629,7 @@ def check(page, url, tmp, opus=False):
     check_home_replay(page)
     page.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
     check_art(page)
+    check_pagination(page)
     assert not errors, errors
     print('OK:', url.name)
 

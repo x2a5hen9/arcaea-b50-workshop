@@ -33,7 +33,8 @@ const enc = new TextEncoder(),
 function packer(limit = 0xfffffffe) {
   const parts = [],
     catalog = [];
-  let offset = 0, catalogSize = 0;
+  let offset = 0,
+    catalogSize = 0;
   function block(size, values) {
     const bytes = new Uint8Array(size),
       view = new DataView(bytes.buffer);
@@ -101,6 +102,13 @@ $('batch').onclick = async () => {
     const text = 'B' + bad.r + ' 第 ' + (bad.j + 1) + ' 页请填写完整起止时间或同时留空';
     $('status').textContent = text;
     msg(text);
+    return;
+  }
+  for (let r = 50; r >= 1; r--) {
+    const j = tracks[r - 1].pages.findIndex((page) => layoutNote(page).lines.length > 11);
+    if (j < 0) continue;
+    jumpTo({ r, j }, 'review');
+    msg('B' + r + ' 第 ' + (j + 1) + ' 页超过 11 行，请先分页。');
     return;
   }
   $('exports').close();

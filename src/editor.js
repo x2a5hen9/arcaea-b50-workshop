@@ -112,6 +112,7 @@ for (const k of ['ratio', 'date', 'theme'])
   };
 $('review').oninput = () => {
   track().pages[pg].text = $('review').value;
+  syncPageUndo();
   markDirty();
   draw();
   nav();

@@ -98,37 +98,56 @@ function layoutNote(page, size = 32) {
   if (saved?.s === s) return saved;
   let lines = [[]],
     width = 0;
+  // Keep source offsets at legal page cuts in the smallest layout. Canvas widths
+  // alone cannot tell us where a styled span starts or ends in the editor.
+  const cuts = [];
+  let offset = 0;
   for (const part of s.split(/(\*\*[^*\n]+\*\*)/g)) {
     const b = part.startsWith('**') && part.endsWith('**') && part.length > 4;
     font(size, b, readingFace);
     const raw = b ? part.slice(2, -2) : part;
+    const begin = offset,
+      end = offset + part.length;
+    if (b) offset += 2;
+    function cut(priority) {
+      if (size !== 28) return;
+      const at = b && offset === begin + 2 ? begin : b && offset === end - 2 ? end : offset;
+      cuts.push({ at, line: lines.length, bold: b && at > begin && at < end, priority });
+    }
     for (const token of raw.match(/[A-Za-z0-9]+(?:[.:'_-][A-Za-z0-9]+)*|[\s\S]/gu) || []) {
       if (token.length > 1 && width > 0) {
         const word = Array.from(token).reduce((sum, ch) => sum + g.measureText(ch).width, 0);
         if (word <= 550 && width + word > 550) {
+          cut(0);
           lines.push([]);
           width = 0;
         }
       }
       for (const ch of token) {
         if (ch === '\n') {
+          cut(2);
+          offset++;
           lines.push([]);
           width = 0;
           continue;
         }
         const w = g.measureText(ch).width;
         if ((width + w > 550 && !/[，。！？、；：）”]/.test(ch)) || width + w > 580) {
+          cut(0);
           lines.push([]);
           width = 0;
         }
         lines.at(-1).push([ch, width, b]);
         width += w;
+        offset += ch.length;
+        if (/[。！？；!?]/.test(ch)) cut(1);
       }
     }
+    offset = end;
   }
   if (lines.length > 9 && size === 32) return layoutNote(page, 30);
   if (lines.length > 10 && size === 30) return layoutNote(page, 28);
-  const layout = { s, lines, size };
+  const layout = { s, lines, size, cuts };
   noteCache.set(page, layout);
   return layout;
 }
@@ -450,8 +469,9 @@ function draw(r = rank, j = pg, live = true) {
     over = n > 11;
     $('hint').className = over ? 'warn' : '';
     $('hint').textContent = over
-      ? '多出 ' + (n - 11) + ' 行，请精简或加页。'
+      ? '超出 ' + (n - 11) + ' 行'
       : (row.pages[j].text ? n : 0) + ' / 11 行　·　**高亮**';
+    $('autoPages').hidden = !over;
     $('one').disabled = over;
     $('geom').textContent = '谱面窗口 1120 × ' + height + '　中心 (620, 560)';
   }
