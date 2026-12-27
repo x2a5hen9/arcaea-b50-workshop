@@ -82,6 +82,7 @@
               aria-label="拖动选择播放位置"
             />
             <div id="trimLane" aria-label="选段">
+              <canvas id="wave" width="2048" height="64" hidden></canvas>
               <div id="trimBand" hidden></div>
               <div id="trimStart" class="trimHandle" hidden></div>
               <div id="trimEnd" class="trimHandle" hidden></div>
@@ -99,9 +100,8 @@
         <div class="card" id="songs">
           <div class="row">
             <h2>切换曲目</h2>
-            <small id="count"></small>
             <div class="sp"></div>
-            <small class="mint">● 有点评</small><small style="color: #82d3ec">━ 有视频</small>
+            <div id="count" class="row" aria-label="制作进度"></div>
           </div>
           <div id="nav"></div>
         </div>
@@ -187,7 +187,9 @@
           <hr />
           <details id="extras">
             <summary>本曲设置</summary>
-            <label>达成日期<input type="date" id="date" /></label>
+            <label title="根据查询时间和卡片上的相对时间估算，可手动修改"
+              >达成日期<input type="date" id="date"
+            /></label>
             <div class="fit">
               <label
                 >谱面画幅<select id="ratio">
@@ -249,6 +251,9 @@
             />
           </div>
           <div class="row" id="endingSettings">
+            <label title="降低偏响的谱面原声，保留曲内强弱"
+              ><input type="checkbox" id="balance" checked />音量均衡</label
+            >
             <label><input type="checkbox" id="endingOn" />片尾</label>
             <small id="endingLength"></small>
             <button id="tryEnding" class="plain slim" hidden>▶ 预览片尾</button>
@@ -587,13 +592,16 @@
     <script src="core/search.js"></script>
     <script src="core/timeline.js"></script>
     <script src="core/replay.js"></script>
+    <script src="core/dates.js"></script>
     <script src="state.js"></script>
     <script src="rating.js"></script>
     <script src="result-card.js"></script>
     <script src="stage.js"></script>
     <script src="turn.js"></script>
+    <script src="dates.js"></script>
     <script src="editor.js"></script>
     <script src="pagination.js"></script>
+    <script src="audio.js"></script>
     <script src="media.js"></script>
     <script src="trim.js"></script>
     <script src="title-memory.js"></script>

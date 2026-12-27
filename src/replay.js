@@ -111,6 +111,10 @@ function renderReplayList(notice = '') {
           return;
         }
         input.value = stamp[k] = valid;
+        if (final && k === 'date') {
+          updateDates();
+          draw();
+        }
         editEnding();
       };
       line.append(input);
@@ -285,6 +289,7 @@ async function addBoards(files, fresh = false) {
     if (current)
       for (const key of Object.keys(current))
         if (!replay.stamp[key]) replay.stamp[key] = current[key];
+    if (current) updateDates();
     if (!fresh && pending.length) {
       replay.items.push(...pending);
       replay.enabled = true;

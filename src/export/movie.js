@@ -46,6 +46,9 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
       const edge = Math.min(3360, Math.floor((frames * 800) / 3));
       for (let c = 0; c < 2; c++) {
         const pcm = data.getChannelData(c);
+        if (x.gain != null && x.gain !== 1) {
+          for (let i = 0; i < length; i++) pcm[i] *= x.gain;
+        }
         if (x.musicEnd) {
           for (let i = 0; i < length; i++) pcm[i] *= endingGain(from + i / SR, x.musicEnd);
         }
@@ -195,6 +198,14 @@ async function makeMP4(list, total, tail, name) {
       function* times() {
         for (let f = 0; f < x.n; f++)
           yield Math.min(x.p.start + f / FPS, checked.get(x.file) - 0.0001);
+      }
+      if (a && $('balance').checked) {
+        step = '分析音量';
+        info.textContent = desc + '　·　分析音量…';
+        await audioProfile(x.file, true);
+        checkStop();
+        x.gain = songGain(x.file);
+        step = '合成视频';
       }
       const audio = soundBlocks(M, a, x, true, true);
       const y = 560 - x.h / 2;

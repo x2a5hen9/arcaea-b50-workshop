@@ -1,21 +1,61 @@
 'use strict';
 // Store only the last deletion per song. Replacing the project drops these keys.
 const deletedPages = new WeakMap();
+const durations = new WeakMap();
+function songProgress(r) {
+  const { pages } = tracks[r - 1],
+    file = movies.get(r);
+  if (!file) return ['missing', 0];
+  const duration = durations.get(file) ?? Infinity;
+  const cut = pages.findIndex(
+    (p) =>
+      !positioned(p) || p.end > duration + 0.01 || !validClip({ p, n: clipFrames(p.start, p.end) }),
+  );
+  if (cut >= 0) return ['trim', cut];
+  const note = pages.findIndex((p) => !p.text.trim() || layoutNote(p).lines.length > 11);
+  return note >= 0 ? ['review', note] : ['done', 0];
+}
+const progressLabels = { missing: '缺视频', trim: '待选段', review: '待点评', done: '已完成' };
 function nav() {
   $('fit').disabled = !movies.size;
-  let total = 0;
+  const totals = { missing: 0, trim: 0, review: 0, done: 0 };
   for (const el of $('nav').children) {
     const r = Number(el.dataset.r),
-      done = tracks[r - 1].pages.some((p) => p.text.trim());
-    el.title = [tracks[r - 1].meta.name, movies.get(r)?.name || '未匹配视频']
+      [status, j] = songProgress(r);
+    el.dataset.status = status;
+    el.title = [
+      tracks[r - 1].meta.name,
+      movies.get(r)?.name,
+      progressLabels[status] + (j ? ' · 第 ' + (j + 1) + ' 页' : ''),
+    ]
       .filter(Boolean)
       .join(' · ');
-    el.style.borderBottomColor = movies.has(r) ? '#82d3ec' : '';
+    el.setAttribute('aria-label', 'B' + r + ' ' + el.title);
     el.classList.toggle('active', r === rank);
-    el.classList.toggle('ready', done);
-    if (done) total++;
+    totals[status]++;
   }
-  $('count').textContent = total + ' / 50 首已写';
+  for (const el of $('count').children) {
+    const status = el.dataset.status;
+    el.textContent = progressLabels[status] + ' ' + totals[status];
+    el.disabled = !totals[status];
+  }
+}
+for (const [status, label] of Object.entries(progressLabels)) {
+  const b = document.createElement('button');
+  b.className = 'slim plain';
+  b.dataset.status = status;
+  b.title = '跳到下一首' + label + '的曲目';
+  b.onclick = () => {
+    for (let i = 1; i <= 50; i++) {
+      const r = ((rank + 49 - i) % 50) + 1,
+        [state, j] = songProgress(r);
+      if (state !== status) continue;
+      switchEditor(false);
+      go(r, j);
+      return;
+    }
+  };
+  $('count').append(b);
 }
 function sync() {
   syncArt();
@@ -42,7 +82,6 @@ function sync() {
     .slice(0, 5)
     .forEach((el, i) => (el.textContent = i < t.rating ? '★' : '☆'));
   showTrim();
-  nav();
   draw();
 }
 function go(r, p = 0) {
@@ -105,6 +144,7 @@ $('undoDelete').onclick = () => {
 for (const k of ['ratio', 'date', 'theme'])
   $(k).onchange = () => {
     if (k === 'ratio') track().manualRatio = true;
+    if (k === 'date') delete track().autoDate;
     track()[k] = k === 'theme' ? Number($(k).value) : $(k).value;
     markDirty();
     hint();

@@ -44,7 +44,8 @@ async function startBoard(im, history = []) {
   replay.items = history;
   replay.enabled = history.length > 0;
   setEnding(readEnding({ enabled: replay.enabled }));
-  tracks = recognize(atlas, localTitles()).map((meta) => ({ ...clean(), meta }));
+  tracks = recognize(atlas, localTitles()).map((meta) => ({ ...clean(), meta, autoDate: true }));
+  updateDates();
   resetMatches();
   switchEditor(false);
   markDirty();
@@ -103,6 +104,7 @@ function projectData() {
   if (atlas && !cardImages.has(atlas)) cardImages.set(atlas, atlas.toDataURL());
   return {
     format: 'b50-overlay-v1',
+    balance: $('balance').checked,
     player: $('player').value,
     look: packLook(),
     ending: { ...ending },
@@ -180,6 +182,8 @@ async function openProject(data, recovering = false, revision = ++importRevision
     if (Number.isInteger(a.rating) && a.rating >= 0 && a.rating <= 5) item.rating = a.rating;
     if (['16:9', '4:3'].includes(a.ratio)) item.ratio = a.ratio;
     if (a.manualRatio === true) item.manualRatio = true;
+    if (!legacy && a.autoDate === true) item.autoDate = true;
+    if (legacy && a.date) delete item.autoDate;
     if (Number.isInteger(a.theme) && a.theme >= -1 && a.theme <= 4) item.theme = a.theme;
     if (typeof a.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.date)) item.date = a.date;
     item.pages = a.pages.map((p, j) => {
@@ -231,6 +235,7 @@ async function openProject(data, recovering = false, revision = ++importRevision
   tracks = fresh;
   atlas = a;
   if (!legacy) {
+    $('balance').checked = data.balance !== false;
     setLook(style, data.player);
     replay = historyData;
     setEnding(credits);

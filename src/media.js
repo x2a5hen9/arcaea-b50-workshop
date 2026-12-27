@@ -32,6 +32,7 @@ function showTrim() {
 }
 function trimStatus() {
   syncPageUndo();
+  nav();
   $('playerBar').hidden = video.hidden;
   $('dropVideo').hidden = !video.hidden || !atlas;
   updatePlayer();
@@ -90,6 +91,11 @@ function playSequenceClip(clip, prev = null) {
   if (rank !== clip.r || pg !== clip.j) go(clip.r, clip.j);
   pendingTitle = scene;
   playingAll = true;
+  // The next volume is usually ready by the time the current song ends.
+  if ($('balance').checked) {
+    const next = previewClips().find((x) => x.r < rank);
+    if (next) void audioProfile(next.file);
+  }
   previewButton();
   if (video.readyState < 1) {
     if (scene) {
@@ -223,6 +229,9 @@ $('seek').oninput = () => {
 };
 video.ontimeupdate = updatePlayer;
 video.onloadedmetadata = () => {
+  drawWave();
+  const file = movies.get(rank);
+  if (file && Number.isFinite(video.duration)) durations.set(file, video.duration);
   trimStatus();
   hint();
   if (waitingForSong) {
@@ -249,6 +258,7 @@ function clearMovie() {
   video.load();
   video.hidden = $('remove').hidden = true;
   cancelPreview();
+  hideWave();
   $('play').textContent = '▶ 播放';
   trimStatus();
 }
@@ -260,6 +270,7 @@ function showMovie() {
   if (!f) return;
   video.hidden = $('remove').hidden = false;
   video.src = URL.createObjectURL(f);
+  loadWave(f);
 }
 pick('pick', 'media', (file) => chooseFile(file, rank));
 video.onloadeddata = video.onseeked = () => {
@@ -318,6 +329,7 @@ function detect(file, checkFrame = false) {
     // An empty ratio is valid for e.g. square video. Keep failures distinct.
     const timeout = setTimeout(() => finish(undefined), 2500);
     el.onloadedmetadata = () => {
+      if (Number.isFinite(el.duration)) durations.set(file, el.duration);
       if (!el.videoWidth || !el.videoHeight) finish(null);
       else if (checkFrame) el.currentTime = 0;
       else finish(aspect(el));
