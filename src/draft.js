@@ -38,6 +38,9 @@ function cancelDraftTimer() {
 function markDirty() {
   dirty = true;
   resetDownload();
+  queueDraft();
+}
+function queueDraft() {
   cancelDraftTimer();
   draftTimer = setTimeout(flushDraft, 450);
 }
@@ -51,7 +54,7 @@ async function writeDraft() {
   cancelDraftTimer();
   const revision = draftRevision;
   try {
-    await accessDraft('put', projectData());
+    await accessDraft('put', localDraftData());
     $('recent').hidden = false;
     if (revision === draftRevision) draftWarned = false;
   } catch {

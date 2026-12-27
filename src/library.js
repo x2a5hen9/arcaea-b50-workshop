@@ -147,6 +147,7 @@ $('clearPool').onclick = () => {
 function renderLibrary() {
   const missing = 50 - movies.size,
     check = tracks.filter((t) => !completeInfo(t.meta)).length;
+  syncLinkButton();
   $('chooseFolder').textContent = libraryPool.size ? '更换视频文件夹' : '选择视频文件夹';
   $('libCount').textContent =
     '已配 ' + movies.size + ' / 50 首　·　' + libraryPool.size + ' 个视频';

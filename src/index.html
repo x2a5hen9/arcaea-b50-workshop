@@ -360,6 +360,16 @@
         <div class="sub" id="status" role="status"></div>
       </aside>
     </main>
+    <dialog id="linkDialog" aria-labelledby="linkTitle">
+      <form method="dialog" class="row">
+        <h2 id="linkTitle">找回演出和音乐</h2>
+        <span class="sp"></span><button aria-label="关闭" class="plain slim">✕</button>
+      </form>
+      <div id="linkRows"></div>
+      <small id="linkNote" role="status"></small>
+      <input type="file" id="linkFiles" accept="video/*,audio/*" multiple hidden />
+      <button class="out main" id="pickLinks">选择文件 · 可多选</button>
+    </dialog>
     <dialog id="cueDialog" aria-labelledby="cueTitle">
       <form method="dialog" class="row">
         <h2 id="cueTitle"></h2>
@@ -432,8 +442,9 @@
       <form method="dialog" class="row">
         <h2 id="libTitle">素材库</h2>
         <button type="button" class="slim" id="undoAI" hidden>撤销校对</button>
-        <span id="libCount" class="mint"></span><span class="sp"></span
-        ><button class="plain slim">关闭 ×</button>
+        <span id="libCount" class="mint"></span>
+        <button type="button" class="slim plain" id="linkCues" hidden>找回演出和音乐</button
+        ><span class="sp"></span><button class="plain slim">关闭 ×</button>
       </form>
       <div class="row libActions">
         <button id="reconnect" hidden>重新连接</button>
@@ -595,6 +606,7 @@
       </details>
       <button class="out main" id="makeMovie"></button>
       <small id="expNote"></small>
+      <button class="plain slim" id="exportLinks" hidden>批量找回演出和音乐</button>
       <details id="otherExports">
         <summary>导出剪辑素材</summary>
         <div class="row">
@@ -647,7 +659,7 @@
         <p>「外观」可开启片头、章节转场和片尾。每十首一章，跳过空章。</p>
         <p>首页多选分表即可回溯，点曲绘从该表预览。</p>
         <p>
-          「本曲设置」可选曲前演出，声音沿用谱面视频。片头、回溯和片尾音乐在「外观」里设置。重开工程需重选文件。
+          「本曲设置」可选曲前演出，声音沿用谱面视频。片头、回溯和片尾音乐在「外观」里设置。缺少文件时，在素材库点「找回演出和音乐」。
         </p>
         <p>外观文件可复用配色、图片、署名、PTT 和片头设置。</p>
       </details>
@@ -725,6 +737,7 @@
     <script src="shelf.js"></script>
     <script src="draft.js"></script>
     <script src="folder.js"></script>
+    <script src="cue-links.js"></script>
     <script src="export/images.js"></script>
     <script src="export/movie.js"></script>
     <script src="export/dialog.js"></script>

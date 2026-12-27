@@ -1524,7 +1524,12 @@ dialog details {
   .recentLine .openRecent { flex: 1 0 100%; }
 }
 
-#cueDialog { width:min(480px,94vw); }
+#cueDialog, #linkDialog { width:min(480px,94vw); }
+#linkCues, #exportLinks { color:#ffcf9a; }
+#linkRows { margin:16px 0; max-height:42vh; overflow:auto; }
+#linkRows > div { display:grid; grid-template-columns:80px minmax(0,1fr) auto; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #393a50; font-size:14px; }
+#linkRows span { overflow-wrap:anywhere; }
+#linkNote { display:block; margin-bottom:12px; }
 .cueSource { margin:16px 0 10px; }
 #cueName { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#c6c7df; }
 #cueAudio, #cueVideo { display:block; width:100%; margin-bottom:14px; }

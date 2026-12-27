@@ -330,7 +330,7 @@ async function openProject(data, recovering = false, revision = ++importRevision
     ? '已按排名导入旧版文字与星级。请检查长文案是否需要分页。'
     : '工程已打开。';
   if (!legacy) {
-    await restoreFolder();
+    await Promise.all([restoreFolder(), draftId && restoreCueLinks(data.localCues)]);
   }
   if (recovering) msg('已恢复草稿。');
 }

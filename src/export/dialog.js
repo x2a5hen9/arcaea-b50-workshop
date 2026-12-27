@@ -53,6 +53,7 @@ function planUI(mode = 'allClips') {
   $('cutOption').hidden = !pair;
   const cut = pair && $('cutOnly').checked;
   const list = single ? selection : attachShows(cut ? cutBoundary(selection) : selection, cut);
+  $('exportLinks').hidden = true;
   const btn = $('makeMovie'),
     note = $('expNote');
   function prompt(title, label, action, caption = '') {
@@ -62,7 +63,12 @@ function planUI(mode = 'allClips') {
     note.textContent = caption;
     note.hidden = !caption;
   }
+  function offerLinks() {
+    $('exportLinks').hidden = missingCues().length < 2;
+    $('exportLinks').onclick = () => openLinkDialog(() => planUI(mode));
+  }
   function askMusic(key) {
+    offerLinks();
     prompt(
       '请重新选择' + cueLabels[key],
       '去选择音乐',
@@ -125,7 +131,8 @@ function planUI(mode = 'allClips') {
   }
   const tail = mode === 'allClips' ? endingPlan(ending) : null;
   const needShow = list.find((x) => x.lead?.show && !showFiles.has(tracks[x.r - 1]));
-  if (needShow)
+  if (needShow) {
+    offerLinks();
     return prompt(
       'B' + needShow.r + ' 缺少曲前演出',
       '选择演出视频',
@@ -137,6 +144,7 @@ function planUI(mode = 'allClips') {
       },
       tracks[needShow.r - 1].show.name,
     );
+  }
   const needMusic = missingMusic(list, tail);
   if (needMusic) return askMusic(needMusic);
   const total = movieFrames(list) + (tail?.n || 0),

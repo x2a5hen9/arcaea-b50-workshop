@@ -55,7 +55,14 @@ async function shelf(action, id = currentDraft, value) {
         const entry = entryFor(value, key, row?.name);
         index.rows = [entry, ...rows.filter((x) => x.id !== key)];
         index.last = key;
-        store.put(value, fileKey(key));
+        try {
+          store.put(value, fileKey(key));
+        } catch (error) {
+          // Browsers without persistent file handles must still save all edits.
+          if (!value.localCues || error.name !== 'DataCloneError') throw error;
+          const { localCues, ...plain } = value;
+          store.put(plain, fileKey(key));
+        }
       } else if (!row) {
         tx.abort();
         return;

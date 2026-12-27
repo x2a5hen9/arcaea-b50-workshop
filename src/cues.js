@@ -176,7 +176,13 @@ $('cueDialog').onclose = () => {
   cuePlayer.hidden = true;
   cueSession = null;
 };
-$('cuePick').onclick = () => $('cueFile').click();
+$('cuePick').onclick = async () => {
+  const s = cueSession;
+  const files = await pickCueFiles($('cueFile'));
+  if (cueSession !== s || !files) return;
+  if (!files.length) return cueMessage('无法读取，请重新选择。');
+  loadCueFile(files[0], files[0].name === s.saved?.name);
+};
 $('cueFile').onchange = () => {
   const file = $('cueFile').files[0];
   $('cueFile').value = '';
