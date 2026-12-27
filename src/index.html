@@ -338,6 +338,7 @@
         ><button class="plain slim">关闭 ×</button>
       </form>
       <div class="row libActions">
+        <button id="reconnect" hidden>重新连接</button>
         <button id="chooseFolder" class="main">选择视频文件夹</button
         ><input type="file" webkitdirectory multiple id="folder" hidden />
         <button id="addFiles">添加视频</button
@@ -523,13 +524,16 @@
       <details>
         <summary>选段与翻页</summary>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
-        <p>在播放条下方拖出选段，拖两端微调。「在此分页」按播放位置拆成两页，原点评留在前页。</p>
+        <p>
+          在播放条下方拖出选段，连续页的分界点一起移动，按住 Alt
+          可单独拖动。「在此分页」按播放位置拆成两页，原点评留在前页。
+        </p>
         <p>加页自动接上页终点。首尾相接只翻点评，否则谱面一起翻。连播会跳过未选段或缺视频的页。</p>
       </details>
       <details>
         <summary>工程与外观</summary>
         <p>
-          本机浏览器保留一份草稿。换设备前请保存工程，重开后重新选视频。旧版逐曲工程需先导入对应分表。
+          本机浏览器保留一份草稿。重开工程会尝试连接上次的视频文件夹。旧版逐曲工程需先导入对应分表。
         </p>
         <p>「外观」可开启片头、章节转场和片尾。每十首一章，跳过空章。</p>
         <p>首页多选分表即可回溯，点曲绘从该表预览。</p>
@@ -592,6 +596,7 @@
     <script src="pagination.js"></script>
     <script src="media.js"></script>
     <script src="trim.js"></script>
+    <script src="title-memory.js"></script>
     <script src="library.js"></script>
     <script src="search.js"></script>
     <script src="jackets.js"></script>
@@ -602,6 +607,7 @@
     <script src="ending.js"></script>
     <script src="project.js"></script>
     <script src="draft.js"></script>
+    <script src="folder.js"></script>
     <script src="export/images.js"></script>
     <script src="export/movie.js"></script>
     <script src="export/dialog.js"></script>

@@ -16,13 +16,13 @@ const draftDB = new Promise((resolve) => {
   request.onerror = request.onblocked = () => resolve(null);
 }).catch(() => null);
 
-async function accessDraft(action, data) {
+async function accessDraft(action, data, key = draftKey) {
   const db = draftConnection || (await draftDB);
   if (!db) throw Error('无法访问本地草稿');
   return new Promise((resolve, reject) => {
     const tx = db.transaction('drafts', action === 'get' ? 'readonly' : 'readwrite');
     const store = tx.objectStore('drafts');
-    const req = action === 'put' ? store.put(data, draftKey) : store[action](draftKey);
+    const req = action === 'put' ? store.put(data, key) : store[action](key);
     tx.oncomplete = () => resolve(req.result);
     tx.onabort = () => reject(tx.error);
     if (action !== 'get') tx.commit?.();

@@ -18,6 +18,7 @@ function storePrefs(prefs) {
   } catch {}
 }
 function pinVideo(r, file) {
+  resetFolderRequest();
   forgetCorrection();
   const key = chartKey(tracks[r - 1].meta),
     prefs = preferences();
@@ -29,6 +30,7 @@ function pinVideo(r, file) {
   storePrefs(prefs);
 }
 function resetMatches() {
+  resetFolderRequest();
   forgetCorrection();
   matches = [];
   movies.clear();
@@ -77,7 +79,7 @@ function guardLibraryClose(event) {
 $('library').oncancel = guardLibraryClose;
 $('library').querySelector('form[method="dialog"]').onsubmit = guardLibraryClose;
 
-async function ingest(files, folder = false) {
+async function ingest(files, folder = false, handle = null) {
   if (busy || keepCorrection()) return;
   const videos = files.filter(isVideo),
     list = videos.filter((file) => file.size > 0),
@@ -92,12 +94,13 @@ async function ingest(files, folder = false) {
   if (folder) {
     libraryPool.clear();
     resetMatches();
-  }
+  } else resetFolderRequest();
   for (const f of list) {
     const k = fileKey(f);
     libraryPool.set(k, f);
     rankedFiles.add(k);
   }
+  if (folder) void rememberFolder(handle);
   await reuseVideos();
   if ($('library').open) {
     renderLibrary();
@@ -123,7 +126,6 @@ function openLibrary() {
 }
 $('multi').onclick = openLibrary;
 $('addFiles').onclick = () => !keepCorrection() && $('movies').click();
-$('chooseFolder').onclick = () => !keepCorrection() && $('folder').click();
 for (const id of ['movies', 'folder'])
   $(id).onchange = async () => {
     const files = [...$(id).files];
@@ -134,6 +136,7 @@ $('clearPool').onclick = () => {
   if (keepCorrection() || !confirm('清空当前列表和本机记住的选片记录？不会删除视频文件。')) return;
   libraryPool.clear();
   storePrefs(new Map());
+  void rememberFolder(null);
   resetMatches();
   refreshMatches();
   showMovie();
@@ -147,7 +150,7 @@ function renderLibrary() {
   $('chooseFolder').textContent = libraryPool.size ? '更换视频文件夹' : '选择视频文件夹';
   $('libCount').textContent =
     '已配 ' + movies.size + ' / 50 首　·　' + libraryPool.size + ' 个视频';
-  $('clearPool').disabled = !libraryPool.size && !preferences().size;
+  $('clearPool').disabled = !pendingFolder && !libraryPool.size && !preferences().size;
   $('findVideos').disabled = !missing;
   $('aiBtn').disabled = !atlas;
   const filter = $('libFilter'),
@@ -283,6 +286,7 @@ $('library').addEventListener('close', forgetCorrection);
 $('undoAI').onclick = () => {
   if (!lastCorrection || busy || keepCorrection()) return;
   const previous = lastCorrection;
+  previous.undoTitles?.();
   forgetCorrection();
   pins.clear();
   for (const [r, file] of previous.pins) pins.set(r, file);
@@ -329,7 +333,9 @@ $('fixMeta').onsubmit = async (e) => {
       constant: $('songConst').value,
       ptt: $('songPtt').value,
     });
-    await correct(new Map([[inspecting, m]]));
+    const changes = new Map([[inspecting, m]]);
+    rememberTitles(changes);
+    await correct(changes);
     $('libNote').textContent = '校对已应用，记得保存工程。';
   } catch (err) {
     $('libNote').textContent = err.message;
@@ -485,6 +491,7 @@ $('aiApply').onclick = async () => {
     const previous = {
       rows: tracks.map((row) => [row, row.meta, row.ratio]),
       pins: new Map(pins),
+      undoTitles: rememberTitles(data),
     };
     await correct(data);
     if ($('library').open) {

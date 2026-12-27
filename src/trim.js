@@ -5,6 +5,12 @@ const lane = $('trimLane');
 function percentAt(time, duration) {
   return Math.min(100, Math.max(0, (time / duration) * 100)) + '%';
 }
+function linkedPage(key) {
+  const pages = track().pages;
+  if (key === 'start' && touching(pages[pg - 1], pages[pg])) return pages[pg - 1];
+  if (key === 'end' && touching(pages[pg], pages[pg + 1])) return pages[pg + 1];
+  return null;
+}
 function updateTimeline(duration, time) {
   const page = track().pages[pg],
     split = $('splitHere');
@@ -22,7 +28,11 @@ function updateTimeline(duration, time) {
     ['end', 'trimEnd'],
   ]) {
     $(id).hidden = !Number.isFinite(range[key]);
-    if (!$(id).hidden) $(id).style.left = percentAt(range[key], duration);
+    if (!$(id).hidden) {
+      $(id).style.left = percentAt(range[key], duration);
+      const title = linkedPage(key) ? '同步调整相邻页，按住 Alt 单独拖动' : '';
+      if ($(id).title !== title) $(id).title = title;
+    }
   }
   const band = $('trimBand');
   band.hidden = !positioned(range);
@@ -107,6 +117,7 @@ lane.onpointerdown = (e) => {
     key,
     at,
     x: e.clientX,
+    link: e.altKey ? null : linkedPage(key),
     before: video.currentTime,
     offset: page[key] != null ? Math.min(video.duration, page[key]) - at : 0,
   };
@@ -130,17 +141,20 @@ function dragTrim(e) {
     const snap = start ? neighbor?.end : neighbor?.start;
     const tolerance = Math.min(0.5, (video.duration * 5) / lane.clientWidth);
     if (
+      !d.link &&
       !e.altKey &&
       Number.isFinite(snap) &&
       snap <= video.duration &&
       Math.abs(time - snap) <= tolerance
     )
       time = snap;
-    if (start && p.end != null && clipFrames(time, p.end) < 6) time = toTime(p.end - 0.1);
-    if (!start && p.start != null && clipFrames(p.start, time) < 6) time = toTime(p.start + 0.1);
+    const left = start ? d.link : p,
+      right = start ? p : d.link;
+    if (left?.start != null && clipFrames(left.start, time) < 6) time = toTime(left.start + 0.1);
+    if (right?.end != null && clipFrames(time, right.end) < 6) time = toTime(right.end - 0.1);
     d.range = { start: p.start, end: p.end, [d.key]: time };
   } else d.range = null;
-  showTime(time, d.key === 'start' ? '起点 ' : d.key === 'end' ? '终点 ' : '');
+  showTime(time, d.link ? '翻页 ' : d.key === 'start' ? '起点 ' : d.key === 'end' ? '终点 ' : '');
   if (video.currentTime !== time) video.currentTime = time;
   updatePlayer();
 }
@@ -149,12 +163,16 @@ lane.onpointerup = (e) => {
   if (!trimDrag || e.pointerId !== trimDrag.id) return;
   dragTrim(e);
   if (!trimDrag) return;
-  const { page, range } = trimDrag;
+  const { page, range, link, key } = trimDrag;
   resetTrimDrag();
   if (range && (range.start !== page.start || range.end !== page.end)) {
-    if (range.start != null && range.end != null && clipFrames(range.start, range.end) < 6) {
+    const otherKey = key === 'start' ? 'end' : 'start';
+    const tooShort = (p) => p.start != null && p.end != null && clipFrames(p.start, p.end) < 6;
+    if (link && link !== linkedPage(key)) return showTrim();
+    if (tooShort(range) || (link && tooShort({ ...link, [otherKey]: range[key] }))) {
       msg('选段至少需要 0.1 秒');
     } else {
+      if (link) link[otherKey] = range[key];
       Object.assign(page, range);
       markDirty();
     }

@@ -93,11 +93,20 @@ function readScore(digits) {
 function readConstant(c) {
   return c[1] < 7.2 && c[1] < 0.95 * c[2] ? Number(c[0]) : null;
 }
-function recognize(canvas) {
+function readTitle(profile, t, local) {
+  const known = t[1] < 2.1 && t[1] < 0.53 * t[2] && !t[0].includes('…');
+  if (local.length) {
+    const [name, error, next] = nearest(profile, local);
+    if (error < 0.45 && error < 0.4 * next && (error === 0 || error < t[1])) return name;
+  }
+  if (known) return t[0];
+  const [label, small, runnerUp] = nearest(profile, prototypes.smallTitle);
+  return small < 0.45 && small < 0.4 * runnerUp && small < t[1] ? label : '';
+}
+function recognize(canvas, local = []) {
   return readFeatures(canvas).map((o) => {
     const [t, c, ...digits] = predict(o);
-    const validLabel = t[1] < 2.1 && t[1] < 0.53 * t[2] && !t[0].includes('…');
-    const name = validLabel ? t[0] : '';
+    const name = readTitle(o.title, t, local);
     const constant = readConstant(c);
     const score = readScore(digits);
     return { name, difficulty: o.difficulty, constant, score, ptt: estimatePtt(constant, score) };

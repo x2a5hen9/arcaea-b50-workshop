@@ -44,14 +44,14 @@ async function startBoard(im, history = []) {
   replay.items = history;
   replay.enabled = history.length > 0;
   setEnding(readEnding({ enabled: replay.enabled }));
-  tracks = recognize(atlas).map((meta) => ({ ...clean(), meta }));
+  tracks = recognize(atlas, localTitles()).map((meta) => ({ ...clean(), meta }));
   resetMatches();
   switchEditor(false);
   markDirty();
   go(50);
   $('format').textContent = w + ' × ' + h;
   $('status').textContent = '';
-  await reuseVideos();
+  await restoreFolder();
 }
 async function importBoards(files) {
   if (!files.length || busy) return;
@@ -221,7 +221,7 @@ async function openProject(data, recovering = false, revision = ++importRevision
   if (!legacy) {
     resetMatches();
     if (a && list.some((t) => !t.meta)) {
-      const data = recognize(a);
+      const data = recognize(a, localTitles());
       fresh.forEach((t, i) => {
         if (!list[i].meta) t.meta = data[i];
       });
@@ -249,8 +249,10 @@ async function openProject(data, recovering = false, revision = ++importRevision
   $('status').textContent = legacy
     ? '已按排名导入旧版文字与星级。请检查长文案是否需要分页。'
     : '工程已打开。';
-  if (!legacy) await reuseVideos();
-  if (recovering) msg('已恢复草稿，视频请重新选择。');
+  if (!legacy) {
+    await restoreFolder();
+  }
+  if (recovering) msg('已恢复草稿。');
 }
 window.onbeforeunload = (e) => {
   if (dirty || busy || pendingCorrection()) {
