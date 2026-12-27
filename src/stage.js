@@ -284,6 +284,21 @@ function pageProgress(ctx, h, progress) {
   ctx.fillRect(-2, -2, 4, 4);
   ctx.restore();
 }
+// Keep the video aperture identical in the editor, film player and encoder.
+function paintFootage(ctx, source, height) {
+  const w = source.displayWidth || source.videoWidth,
+    h = source.displayHeight || source.videoHeight;
+  if (!w || !h) return;
+  const z = Math.min(1120 / w, height / h);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(60, 560 - height / 2, 1120, height);
+  ctx.clip();
+  const box = [620 - (w * z) / 2, 560 - (h * z) / 2, w * z, h * z];
+  if (source.draw) source.draw(ctx, ...box);
+  else ctx.drawImage(source, ...box);
+  ctx.restore();
+}
 function draw(r = rank, j = pg, live = true) {
   const row = tracks[r - 1],
     ch = chapterOf(r),
@@ -389,14 +404,7 @@ function draw(r = rank, j = pg, live = true) {
   g.clearRect(60, Y, 1120, height);
   if (live && !atlas && video.hidden) demoScene(Y, height);
   if (live && !busy && video.readyState >= 2 && !video.hidden) {
-    const z = Math.min(1120 / video.videoWidth, height / video.videoHeight);
-    g.drawImage(
-      video,
-      620 - (video.videoWidth * z) / 2,
-      560 - (video.videoHeight * z) / 2,
-      video.videoWidth * z,
-      video.videoHeight * z,
-    );
+    paintFootage(g, video, height);
   }
   if (live && !video.hidden && positioned(row.pages[j])) {
     const p = row.pages[j];
@@ -474,10 +482,15 @@ function draw(r = rank, j = pg, live = true) {
   }
   return n;
 }
+function readingTooFast(page) {
+  return (
+    positioned(page) && !!page.text.trim() && readingSeconds(page) > page.end - page.start + 0.5
+  );
+}
 function reviewHint(page, n = layoutNote(page).lines.length) {
   const hint = $('hint');
   const fast = positioned(page) && n <= 11 && page.text.trim() ? readingSeconds(page) : 0;
-  const short = fast > 0 && fast > page.end - page.start + 0.5;
+  const short = fast > 0 && readingTooFast(page);
   const label =
     n > 11
       ? '超出 ' + (n - 11) + ' 行'
@@ -495,11 +508,11 @@ function readingSeconds(page) {
   readingCache.set(page, { text: page.text, seconds });
   return seconds;
 }
-function render(r, p) {
+function render(r, p, allowOverflow = false) {
   const preview = g;
   try {
     g = output.getContext('2d', { willReadFrequently: true });
-    if (draw(r, p, false) > 11)
+    if (draw(r, p, false) > 11 && !allowOverflow)
       throw Error('B' + r + ' 第 ' + (p + 1) + ' 页超过 11 行，请先分页。');
     return output;
   } finally {

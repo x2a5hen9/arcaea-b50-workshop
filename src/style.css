@@ -1461,6 +1461,24 @@ dialog details {
 /* Keep the detailed cut list and the local project list out of the editor. */
 #songs > .row:first-child { gap: 6px; }
 #songs > .row:first-child > button { padding-inline: 7px; color: #cdbaf9; }
+#reviewFilm { color: #ffcf9a; }
+#filmCheck, #directoryDialog { width:min(500px,95vw); }
+#directoryContent { width:100%; resize:vertical; max-height:60vh; margin:16px 0 10px; font-variant-numeric:tabular-nums; }
+#checkRows { max-height:65vh; overflow:auto; scrollbar-width:thin; }
+#checkRows h3 { color:#ecc98f; font-size:14px; font-weight:500; margin:18px 0 6px; }
+#checkRows h3.stop { color:#ff9eaf; }
+#checkRows button { width:100%; border:0; border-bottom:1px solid #393a50; border-radius:0; display:grid; grid-template-columns:112px 1fr 12px; text-align:left; align-items:center; }
+#checkRows button::after { content:"›"; color:#b89bfc; }
+#checkRows button span:last-child { color:#c2c5dd; font-size:13px; }
+#screening { max-width:96vw; width:min(1280px,calc((100vh - 202px) * 1.7778)); min-width:min(96vw,530px); padding:15px; background:#131421; }
+#screenBox { position:relative; margin-top:12px; background:#08081b; }
+#screenCanvas { display:block; width:100%; cursor:pointer; }
+#sceneList { max-width:calc(100% - 146px); padding:5px 10px; text-overflow:ellipsis; }
+#screenHint { position:absolute; left:50%; bottom:7%; transform:translateX(-50%); background:#14132beb; border-radius:5px; color:#ffe0b5; padding:5px 13px; pointer-events:none; }
+#filmClock { font-variant-numeric:tabular-nums; font-size:13px; color:#c7c7e3; }
+#filmSeek { display:block; width:100%; cursor:pointer; margin:9px 0; padding:0; accent-color:#c6b4fd; }
+#filmControls { gap:8px; }
+#filmPlay { min-width:62px; }
 #overviewDialog { width: min(930px, 95vw); max-width: none; }
 #overviewDialog[open] { display: flex; flex-direction: column; }
 #filmBar {

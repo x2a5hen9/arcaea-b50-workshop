@@ -424,11 +424,58 @@
     <dialog id="overviewDialog" aria-labelledby="overviewTitle">
       <form method="dialog" class="row">
         <h2 id="overviewTitle">全片时间轴</h2>
-        <span class="mint" id="overviewTotal"></span><span class="sp"></span
-        ><button class="plain slim" aria-label="关闭">✕</button>
+        <span class="mint" id="overviewTotal"></span><span class="sp"></span>
+        <button type="button" class="slim plain" id="reviewFilm" hidden>待检查</button>
+        <button type="button" class="slim plain" id="chapterText">时间目录</button>
+        <button type="button" class="slim main" id="watchFilm">▶ 预览全片</button>
+        <button class="plain slim" aria-label="关闭">✕</button>
       </form>
       <div id="filmBar"></div>
       <div id="filmChapters"></div>
+    </dialog>
+    <dialog id="filmCheck" aria-labelledby="checkTitle">
+      <form method="dialog" class="row">
+        <h2 id="checkTitle">全片检查</h2>
+        <span class="sp"></span>
+        <button class="plain slim" aria-label="关闭">✕</button>
+      </form>
+      <div id="checkRows"></div>
+    </dialog>
+    <dialog id="directoryDialog" aria-labelledby="directoryTitle">
+      <form method="dialog" class="row">
+        <h2 id="directoryTitle">时间目录</h2>
+        <span class="sp"></span>
+        <select id="directoryType" aria-label="目录范围">
+          <option value="tracks">逐曲</option>
+          <option value="chapters">按章节</option>
+        </select>
+        <button class="plain slim" aria-label="关闭">✕</button>
+      </form>
+      <textarea id="directoryContent" rows="12" aria-label="时间目录" readonly></textarea>
+      <div class="row">
+        <button class="slim plain" id="saveDirectory">下载 TXT</button><span class="sp"></span>
+        <button class="main slim" id="copyDirectory">复制目录</button>
+      </div>
+    </dialog>
+    <dialog id="screening" aria-label="全片预览">
+      <form method="dialog" class="row">
+        <select id="sceneList" aria-label="跳到片段"></select>
+        <span class="sp"></span
+        ><button type="button" class="slim plain" id="sceneEdit">去编辑</button>
+        <button class="plain slim" aria-label="关闭">✕</button>
+      </form>
+      <div id="screenBox">
+        <canvas width="1920" height="1080" id="screenCanvas" aria-label="成片画面"></canvas>
+        <span id="screenHint" role="status" hidden></span>
+      </div>
+      <input type="range" min="0" step="1" id="filmSeek" aria-label="成片进度" />
+      <div class="row" id="filmControls">
+        <button class="main slim" id="filmPlay" title="空格">暂停</button>
+        <span id="filmClock"></span><span class="sp"></span>
+        <button class="slim" id="cutBack" title="从切点前两秒试看">‹ 上个切点</button>
+        <button class="slim" id="cutNext" title="从切点前两秒试看">下个切点 ›</button>
+        <button class="plain slim" id="filmMute">静音</button>
+      </div>
     </dialog>
     <dialog id="recentDialog" aria-labelledby="recentTitle">
       <form method="dialog" class="row">
@@ -643,7 +690,8 @@
       </details>
       <details>
         <summary>选段与翻页</summary>
-        <p>「自动选段」优先选取声音持续活跃的片段。点「全片时间轴」可跳到对应页。</p>
+        <p>「自动选段」优先选取声音持续活跃的片段。</p>
+        <p>「全片时间轴」可预览、检查和复制时间目录。预览时空格暂停，暂停后用 ← / → 逐帧看。</p>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
         <p>滚轮缩放波形，Shift + 滚轮平移。拖选段中间可整段移动，按住 Alt 可单独调整当前页。</p>
         <p>「在此分页」从播放位置拆成两页，点评留在前页。用 **文字** 高亮重点。</p>
@@ -742,6 +790,8 @@
     <script src="export/movie.js"></script>
     <script src="export/dialog.js"></script>
     <script src="assembly.js"></script>
+    <script src="film-review.js"></script>
+    <script src="screening.js"></script>
     <script src="main.js"></script>
   </body>
 </html>

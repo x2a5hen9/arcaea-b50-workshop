@@ -347,15 +347,7 @@ async function makeMP4(list, total, tail, name) {
               ctx.drawImage(plate, 0, 0);
             }
             if (sample) {
-              const w = sample.displayWidth,
-                h = sample.displayHeight,
-                z = Math.min(1120 / w, x.h / h);
-              ctx.save();
-              ctx.beginPath();
-              ctx.rect(60, y, 1120, x.h);
-              ctx.clip();
-              sample.draw(ctx, 620 - (w * z) / 2, 560 - (h * z) / 2, w * z, h * z);
-              ctx.restore();
+              paintFootage(ctx, sample, x.h);
               seen = true;
             } else if (!seen) throw Error('起点没有视频画面，请稍微后移。');
           } finally {

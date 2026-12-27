@@ -116,6 +116,19 @@ function filmTime(frame) {
   const s = Math.floor(frame / FPS);
   return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
 }
+function locateClip(clip, seconds = clip.p.start) {
+  switchEditor(false);
+  go(clip.r, clip.j);
+  if (video.hidden || !Number.isFinite(seconds)) return;
+  function seek() {
+    if (rank !== clip.r || pg !== clip.j || movies.get(rank) !== clip.file) return;
+    video.currentTime = Math.min(seconds, video.duration);
+    followTime(video.currentTime);
+    updatePlayer();
+  }
+  if (video.readyState >= 1) seek();
+  else video.addEventListener('loadedmetadata', seek, { once: true });
+}
 function filmPlan() {
   const clips = attachShows(withLeads(pagePlan(false).filter(validClip), look));
   const tail = clips.length || hasReplay() ? endingPlan(ending) : null;
@@ -126,8 +139,8 @@ function filmPlan() {
     groups.push(item);
     return item;
   }
-  function add(g, n, title, visit, info = '') {
-    g.items.push({ n, title, visit, info, offset });
+  function add(g, n, title, visit, detail) {
+    g.items.push({ n, title, visit, info: '', offset, ...detail });
     g.n += n;
     offset += n;
   }
@@ -135,23 +148,19 @@ function filmPlan() {
   for (const x of clips) {
     const { r, j, p, lead } = x,
       k = chapterOf(r);
-    function open() {
-      switchEditor(false);
-      go(r, j);
-      if (!video.hidden && video.readyState >= 1) {
-        video.currentTime = p.start;
-        followTime(p.start);
-        updatePlayer();
-      }
-    }
+    const open = () => locateClip(x);
     function titleSceneAt(start) {
       open();
       switchEditor(true);
       previewTitle(titleScene(start), true);
     }
     if (lead.intro)
-      add(group('片头', '#bddbea'), lead.intro, '片头', () =>
-        titleSceneAt({ ...lead, n: lead.intro, chapter: 0, show: 0 }),
+      add(
+        group('片头', '#bddbea'),
+        lead.intro,
+        '片头',
+        () => titleSceneAt({ ...lead, n: lead.intro, chapter: 0, show: 0 }),
+        { kind: 'intro', clip: x },
       );
     if (last !== k) {
       chapter = group(
@@ -161,25 +170,33 @@ function filmPlan() {
       last = k;
     }
     if (lead.chapter)
-      add(chapter, lead.chapter, '章节转场', () =>
-        titleSceneAt({ ...lead, n: lead.chapter, intro: 0, show: 0 }),
+      add(
+        chapter,
+        lead.chapter,
+        '章节转场',
+        () => titleSceneAt({ ...lead, n: lead.chapter, intro: 0, show: 0 }),
+        { kind: 'chapter', clip: x, info: 'CHAPTER ' + chapterNames[k] },
       );
     if (lead.show)
-      add(chapter, lead.show, 'B' + r + ' · 曲前演出', () => {
-        open();
-        if (!showFiles.has(track())) return openCue('show');
-        if (x.file) previewWithShow();
-        else previewTitle(titleScene({ ...lead, n: lead.show, chapter: 0, intro: 0 }), true);
-      });
+      add(
+        chapter,
+        lead.show,
+        'B' + r + ' · 曲前演出',
+        () => {
+          open();
+          if (!showFiles.has(track())) return openCue('show');
+          if (x.file) previewWithShow();
+          else previewTitle(titleScene({ ...lead, n: lead.show, chapter: 0, intro: 0 }), true);
+        },
+        { kind: 'show', clip: x, info: tracks[r - 1].meta.name },
+      );
     const row = tracks[r - 1];
     const warning = !x.file ? '缺视频' : p.end > durations.get(x.file) + 0.01 ? '超出视频' : '';
-    add(
-      chapter,
-      x.n,
-      'B' + r + (row.pages.length > 1 ? ' · 第 ' + (j + 1) + ' 页' : ''),
-      open,
-      warning || row.meta.name,
-    );
+    add(chapter, x.n, 'B' + r + (row.pages.length > 1 ? ' · 第 ' + (j + 1) + ' 页' : ''), open, {
+      kind: 'clip',
+      clip: x,
+      info: warning || row.meta.name,
+    });
   }
   if (tail) {
     const outro = group('片尾', '#e9c899');
@@ -187,22 +204,43 @@ function filmPlan() {
       const title =
         { replay: '分表回溯', sources: '素材来源', thanks: '鸣谢', message: '寄语' }[page.key] ||
         '片尾';
-      add(outro, page.n, title, () => {
-        switchEditor(true);
-        previewEnding(true, tail, page.offset / FPS);
-      });
+      add(
+        outro,
+        page.n,
+        title,
+        () => {
+          switchEditor(true);
+          previewEnding(true, tail, page.offset / FPS);
+        },
+        { kind: 'tail', page, info: page.count > 1 ? page.index + 1 + ' / ' + page.count : '' },
+      );
     }
   }
-  return { groups, frames: offset, count: new Set(clips.map((x) => x.r)).size };
+  return {
+    groups,
+    clips,
+    tail,
+    items: groups.flatMap((g) => g.items),
+    frames: offset,
+    count: new Set(clips.map((x) => x.r)).size,
+  };
 }
 $('overview').onclick = () => {
-  const { groups, frames, count } = filmPlan();
-  if (!frames) return msg('请先选段。');
+  const plan = filmPlan(),
+    { groups, frames, count } = plan;
+  const issues = filmIssues(plan);
+  if (!frames && !issues.length) return msg('请先选段。');
   cancelPreview();
   video.pause();
   const dialog = $('overviewDialog'),
     bar = $('filmBar'),
     body = $('filmChapters');
+  $('watchFilm').hidden = $('chapterText').hidden = !frames;
+  $('watchFilm').onclick = () => screenFilm(plan);
+  $('chapterText').onclick = () => openDirectory(plan);
+  $('reviewFilm').hidden = !issues.length;
+  $('reviewFilm').textContent = '待检查 · ' + issues.length;
+  $('reviewFilm').onclick = () => openIssues(issues);
   bar.replaceChildren();
   body.replaceChildren();
   $('overviewTotal').textContent = count + ' 首　·　' + clockText(frames / FPS);
@@ -241,4 +279,5 @@ $('overview').onclick = () => {
   }
   dialog.showModal();
   body.scrollTop = 0;
+  if (!frames) openIssues(issues);
 };
