@@ -14,7 +14,8 @@ function defaultLook() {
     Badge: null,
   };
 }
-let look = defaultLook();
+let look = defaultLook(),
+  presetRevision = 0;
 const loading = new Map();
 function pictureState() {
   for (const id of ['saveLook', 'save', 'export']) $(id).disabled = loading.size > 0;
@@ -87,7 +88,11 @@ async function unpackLook(raw) {
   return result;
 }
 function setLook(next, player) {
-  loading.clear();
+  if (player != null && typeof player !== 'string') throw Error('外观署名格式有误');
+  presetRevision++;
+  // A preset only replaces appearance slots. In-flight jacket imports are
+  // tracked by their row and already check that it still belongs to the board.
+  for (const key of Object.keys(imageSlots)) loading.delete(key);
   pictureState();
   look = next;
   $('player').value = String(player ?? '').slice(0, 28);
@@ -147,7 +152,6 @@ function appearanceChanged() {
   }
   previewButton();
   markDirty();
-  resetDownload();
   draw();
 }
 for (let i = -1; i < palettes.length; i++) {
@@ -272,15 +276,16 @@ $('saveLook').onclick = () => {
 };
 pick('loadLook', 'lookJson', async (f) => {
   if (f.size > 16000000) throw Error('外观文件过大');
+  const revision = ++presetRevision;
   let data;
   try {
-    data = JSON.parse(await f.text());
+    data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
   } catch {
     throw Error('外观文件无效');
   }
   if (data?.format !== 'b50-look-v1' || !data.look) throw Error('请选择工坊外观文件');
   const next = await unpackLook(data.look);
-  if (busy) return;
+  if (busy || revision !== presetRevision) return;
   setLook(next, data.player);
   appearanceChanged();
 });

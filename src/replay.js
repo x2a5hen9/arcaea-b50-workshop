@@ -222,6 +222,7 @@ async function loadOldBoard(file) {
 async function addBoards(files, fresh = false) {
   if (!files.length || busy || (!fresh && !atlas)) return;
   if (fresh && files.length > maxBoards + 1) throw Error('最多选择 ' + (maxBoards + 1) + ' 张分表');
+  importRevision++;
   const sources = new Map();
   const job = $('job'),
     heading = job.querySelector('h2'),

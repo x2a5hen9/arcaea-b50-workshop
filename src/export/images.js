@@ -30,10 +30,10 @@ const enc = new TextEncoder(),
     for (let i = 0; i < 8; i++) n = (n >>> 1) ^ (n & 1 ? 0xedb88320 : 0);
     return n >>> 0;
   });
-function packer() {
+function packer(limit = 0xfffffffe) {
   const parts = [],
     catalog = [];
-  let offset = 0;
+  let offset = 0, catalogSize = 0;
   function block(size, values) {
     const bytes = new Uint8Array(size),
       view = new DataView(bytes.buffer);
@@ -45,6 +45,10 @@ function packer() {
     add(name, data) {
       const id = enc.encode(name),
         len = data.length;
+      const nextOffset = offset + 30 + id.length + len,
+        nextCatalog = catalogSize + 46 + id.length;
+      if (nextOffset + nextCatalog + 22 > limit)
+        throw Error('ZIP 超过 4 GB，请减少页数或简化背景后再打包。');
       let crc = -1;
       for (const n of data) crc = crcTable[(crc ^ n) & 255] ^ (crc >>> 8);
       crc = (crc ^ -1) >>> 0;
@@ -64,13 +68,14 @@ function packer() {
         [42, offset, 4],
       ]);
       entry.set(header.subarray(4), 6);
-      parts.push(header, id, data);
+      // Let the browser manage completed PNGs without retaining their typed arrays.
+      parts.push(new Blob([header, id, data]));
       catalog.push(entry, id);
-      offset += 30 + id.length + len;
+      offset = nextOffset;
+      catalogSize = nextCatalog;
     },
     finish() {
-      const count = catalog.length / 2,
-        size = catalog.reduce((s, d) => s + d.length, 0);
+      const count = catalog.length / 2;
       return new Blob(
         [
           ...parts,
@@ -79,7 +84,7 @@ function packer() {
             [0, 0x06054b50, 4],
             [8, count],
             [10, count],
-            [12, size, 4],
+            [12, catalogSize, 4],
             [16, offset, 4],
           ]),
         ],
@@ -89,6 +94,15 @@ function packer() {
   };
 }
 $('batch').onclick = async () => {
+  // Blank ranges are allowed for overlays. Check every nonblank range before encoding.
+  const bad = pagePlan(false).find(({ p }) => !positioned(p));
+  if (bad) {
+    jumpTo(bad, bad.p.start == null ? 'clipIn' : 'clipOut');
+    const text = 'B' + bad.r + ' 第 ' + (bad.j + 1) + ' 页请填写完整起止时间或同时留空';
+    $('status').textContent = text;
+    msg(text);
+    return;
+  }
   $('exports').close();
   video.pause();
   busy = true;
@@ -107,10 +121,6 @@ $('batch').onclick = async () => {
           p = row.pages[i],
           name = fileName(r, i);
         if (abort) throw Error('已取消打包');
-        if ((p.start == null) !== (p.end == null) || p.start >= p.end) {
-          go(r, i);
-          throw Error('B' + r + ' 第 ' + (i + 1) + ' 页请填写完整起止时间或同时留空');
-        }
         $('jobInfo').textContent = 'B' + r + '　·　第 ' + (done + 1) + ' / ' + total + ' 张';
         let out;
         try {

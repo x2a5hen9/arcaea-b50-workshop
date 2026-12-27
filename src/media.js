@@ -133,7 +133,17 @@ function advancePreview() {
     draw();
     return false;
   }
-  stopAt = track().pages[next].end;
+  const pages = track().pages;
+  stopAt = pages[next].end;
+  // A throttled tab can miss several page boundaries before the ended event.
+  // play() at EOF would rewind the song. Only skip already heard continuous
+  // pages; a gap or overlap still requires the normal seek in beginTurn.
+  if (touching(pages[pg], pages[next]) && (video.ended || video.currentTime >= stopAt)) {
+    previewTurn = null;
+    pg = next;
+    sync();
+    return advancePreview();
+  }
   beginTurn(next, true);
   return true;
 }
@@ -220,7 +230,8 @@ video.onloadedmetadata = () => {
     return;
   }
   const t = track().pages[pg].start;
-  if (Number.isFinite(t) && t < video.duration) video.currentTime = t;
+  // Hidden video elements can report ready before a first frame is drawable.
+  video.currentTime = Number.isFinite(t) && t < video.duration ? t : 0;
 };
 video.onpause = () => {
   if (!video.paused || endingPreview) return;
@@ -289,22 +300,36 @@ $('remove').onclick = () => {
   showMovie();
   sync();
 };
-function detect(file) {
+function detect(file, checkFrame = false) {
   return new Promise((resolve) => {
     const el = document.createElement('video'),
       url = URL.createObjectURL(file);
+    let frameRequest;
     const finish = (result) => {
       clearTimeout(timeout);
-      el.onloadedmetadata = el.onerror = null;
+      if (frameRequest != null) el.cancelVideoFrameCallback(frameRequest);
+      el.onloadedmetadata = el.onseeked = el.onerror = null;
       el.removeAttribute('src');
       el.load();
       URL.revokeObjectURL(url);
       resolve(result);
     };
-    const timeout = setTimeout(() => finish(''), 2500);
-    el.onloadedmetadata = () => finish(aspect(el));
-    el.onerror = () => finish('');
-    el.preload = 'metadata';
+    // An empty ratio is valid for e.g. square video. Keep failures distinct.
+    const timeout = setTimeout(() => finish(undefined), 2500);
+    el.onloadedmetadata = () => {
+      if (!el.videoWidth || !el.videoHeight) finish(null);
+      else if (checkFrame) el.currentTime = 0;
+      else finish(aspect(el));
+    };
+    if (checkFrame) {
+      // loadeddata alone can fire with zero decoded frames. Wait for a frame
+      // presented by the decoder, even if it arrives before seeked.
+      if (el.requestVideoFrameCallback)
+        frameRequest = el.requestVideoFrameCallback(() => finish(aspect(el)));
+      else el.onseeked = () => finish(aspect(el));
+    }
+    el.onerror = () => finish(null);
+    el.preload = checkFrame ? 'auto' : 'metadata';
     el.muted = true;
     el.src = url;
   });

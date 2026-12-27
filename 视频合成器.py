@@ -1,4 +1,5 @@
 """B50 模板工坊 · 备用合成器 · Python 3.9+ and FFmpeg. All media stays local."""
+import time
 import csv, io, re, shutil, subprocess, tempfile, threading, queue, zipfile
 from pathlib import Path
 from datetime import datetime
@@ -37,7 +38,10 @@ def plan(pack, folder, preview):
             skipped+=1
             continue
         a,b = float(start),float(end)
-        require(0<=a<b<=86400 and 0.1<=round(b-a,6)<=1800,rank+' 每页时长需在 0.1 秒到 30 分钟之间。')
+        require(0<=a<b<=86400,rank+' 起止时间有误。')
+        # Match clipFrames() in the browser, including sub-frame split points.
+        n = int(b*FPS+.5)-int(a*FPS+.5)
+        require(6<=n<=108000,rank+' 每页时长需在 0.1 秒到 30 分钟之间。')
         name = row['叠图']
         require(re.fullmatch(r'\d\d-B\d\d-P\d\d\.png',name) and name in pack.namelist(),rank+' 缺少叠图。')
         require(pack.getinfo(name).file_size<=16000000,rank+' 叠图过大。')
@@ -49,7 +53,6 @@ def plan(pack, folder, preview):
         require(h in (630,840) and int(row['宽'])==1120,'叠图规格不支持。')
         review_h=int(row.get('点评高度','642'))
         require(review_h in (532,642),'点评高度有误。')
-        n = int(b*FPS+.5)-int(a*FPS+.5)
         pages.append(dict(rank=rank,source=matches[0],a=a,b=b,name=name,h=h,n=n,cursor=cursor,review_h=review_h))
         cursor+=n
         if preview and len(pages)==2:
@@ -120,31 +123,47 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
         pages,skipped=plan(pack,folder,preview)
         total=sum(p['n'] for p in pages)
         log('检查素材，共 %d 页，预计 %.1f 秒'%(len(pages),total/FPS))
+        def run(args, probe=False):
+            check()
+            # ffmpeg -i without an output reports metadata on stderr and exits
+            # nonzero. Use the same cancellable process lifecycle as encoding.
+            flags=[] if probe else ['-v','error','-xerror','-y']
+            report=d/'encode.log'
+            with report.open('wb') as out:
+                proc=subprocess.Popen([ff,'-nostdin','-hide_banner',*flags,*args],
+                    stdout=subprocess.DEVNULL,stderr=out,cwd=d,creationflags=HIDDEN)
+                deadline=time.monotonic()+30 if probe else None
+                try:
+                    while proc.poll() is None:
+                        check()
+                        if deadline is not None and time.monotonic()>=deadline:
+                            raise TimeoutError('读取视频超时，请检查素材。')
+                        try:proc.wait(timeout=.25)
+                        except subprocess.TimeoutExpired:pass
+                finally:
+                    if proc.poll() is None:
+                        proc.terminate()
+                        try:proc.wait(timeout=2)
+                        except subprocess.TimeoutExpired:
+                            proc.kill()
+                            proc.wait()
+            check()
+            if probe:
+                return report.read_text('utf8','replace')
+            if proc.returncode:
+                raise ValueError('编码失败 '+report.read_text('utf8','replace')[-350:])
+
         probes={}
         for p in pages:
             check()
             f=p['source']
             if f not in probes:
-                raw=subprocess.run([ff,'-nostdin','-hide_banner','-i',str(f.resolve())],
-                    stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,timeout=30,creationflags=HIDDEN).stderr.decode('utf8','replace')
+                raw=run(['-i',str(f.resolve())],probe=True)
                 m=re.search(r'Duration: (\d+):(\d+):([0-9.]+)',raw)
                 require(m and 'Video:' in raw,'读不到视频 '+f.name)
                 dur=3600*int(m[1])+60*int(m[2])+float(m[3])
                 probes[f]=(dur,'Audio:' in raw)
             require(p['b']<=probes[f][0]+.03,p['rank']+' 的终点超过视频长度。')
-        def run(args):
-            check()
-            with (d/'encode.log').open('wb') as out:
-                proc=subprocess.Popen([ff,'-nostdin','-hide_banner','-v','error','-xerror','-y',*args],
-                    stdout=subprocess.DEVNULL,stderr=out,cwd=d,creationflags=HIDDEN)
-                while proc.poll() is None:
-                    if cancelled():
-                        proc.terminate()
-                        proc.wait()
-                        check()
-                    try:proc.wait(timeout=.25)
-                    except subprocess.TimeoutExpired:pass
-            require(proc.returncode==0,'编码失败 '+(d/'encode.log').read_text('utf8','replace')[-350:])
         entries=['ffconcat version 1.0']
         chapters=[';FFMETADATA1']
         with (d/'audio.pcm').open('wb') as pcm:
@@ -159,18 +178,28 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
                 require(image[:8]==b'\x89PNG\r\n\x1a\n' and image[16:24]==b'\0\0\x07\x80\0\0\x04\x38','需要 1920 × 1080 的 PNG。')
                 (d/'art.png').write_bytes(image)
                 h=p['h']
-                source=['-ss',str(p['a']),'-t',str(n/FPS+.12),'-i',str(p['source'].resolve()),'-i','art.png']
+                # Anchor both streams to the first page and advance by emitted frames.
+                if first or not adjacent(pages[i-1],p):
+                    anchor=p
+                seek=anchor['a']+(p['cursor']-anchor['cursor'])/FPS
+                # Decode up to one extra second so low-rate frames spanning a
+                # cut are available, then discard the same lead on both tracks.
+                lead=min(FPS,int(seek*FPS))
+                # FFmpeg duration arguments reject scientific notation.
+                offset=f'{max(0,seek-lead/FPS):.6f}'
+                source=['-ss',offset,'-t',str((lead+n)/FPS+.12),'-i',str(p['source'].resolve()),'-i','art.png']
                 # Fit, then pad to the transparent rectangle. Never stretch a wide source.
-                graph=(f'[0:v]fps=60,scale=1120:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,'
-                       f'pad=1920:1080:620-iw/2:560-ih/2:black,setsar=1,tpad=stop_mode=clone:stop=20,'
-                       f'trim=end_frame={n},setpts=N/(60*TB)[base];'
+                graph=(f'[0:v]fps=60:start_time=0,tpad=stop_mode=clone:stop=60,'
+                       f'trim=start_frame={lead}:end_frame={lead+n},setpts=N/(60*TB),'
+                       f'scale=1120:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,'
+                       'pad=1920:1080:620-iw/2:560-ih/2:black,setsar=1[base];'
                        '[base][1:v]overlay=0:0:eof_action=repeat,format=yuv420p[v]')
                 if not first:
                     graph=graph.removesuffix('[v]')+'[incoming]'+turn_graph(d,pages[i-1],p,i,source)
                 audio='[0:a:0]' if probes[p['source']][1] else 'anullsrc=r=48000:cl=stereo,'
                 samples=n*800
                 fade=min(3360,samples//3)
-                graph+=f';{audio}aresample=48000,apad,atrim=end_sample={samples},asetpts=N/SR/TB'
+                graph+=f';{audio}aresample=48000:async=1:first_pts=0,apad,atrim=start_sample={lead*800}:end_sample={lead*800+samples},asetpts=N/SR/TB'
                 if i==0 or not adjacent(pages[i-1],p):
                     graph+=f',afade=t=in:ns={fade}'
                 if i==len(pages)-1 or not adjacent(p,pages[i+1]):
@@ -190,6 +219,7 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
              '-f','ffmetadata','-i','meta.txt','-map','0:v','-map','1:a','-map_chapters','2','-c:v','copy',
              '-video_track_timescale','60000','-c:a','aac','-b:a','256k','-movflags','+faststart','out.mp4'])
         target=dest/('B50-'+('试片' if preview else '逐曲')+datetime.now().strftime('-%Y%m%d-%H%M%S-%f.mp4'))
+        check()
         (d/'out.mp4').rename(target)
         log('已生成 %d 页'%len(pages)+('' if preview else '，跳过 %d 个未选段页面'%skipped))
         return target

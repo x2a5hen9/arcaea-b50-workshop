@@ -18,6 +18,7 @@ function storePrefs(prefs) {
   } catch {}
 }
 function pinVideo(r, file) {
+  forgetCorrection();
   const key = chartKey(tracks[r - 1].meta),
     prefs = preferences();
   if (file) {
@@ -28,6 +29,7 @@ function pinVideo(r, file) {
   storePrefs(prefs);
 }
 function resetMatches() {
+  forgetCorrection();
   matches = [];
   movies.clear();
   pins.clear();
@@ -42,15 +44,7 @@ function refreshMatches() {
   keys.forEach((key, i) => {
     if (!key || chosen.has(i + 1) || !prefs.has(key) || keys.indexOf(key) !== keys.lastIndexOf(key))
       return;
-    let f = libraryPool.get(prefs.get(key));
-    if (!f) {
-      const options = [...libraryPool.values()].filter(
-        (file) =>
-          prefs.get(key) ===
-          fileKey({ name: file.name, size: file.size, lastModified: file.lastModified }),
-      );
-      if (options.length === 1) f = options[0];
-    }
+    const f = preferredFile(libraryPool, prefs.get(key));
     if (f) chosen.set(i + 1, f);
   });
   matches = matchLibrary(tracks, [...libraryPool.values()], rankedFiles, chosen);
@@ -65,15 +59,36 @@ async function reuseVideos() {
   sync();
   if (movies.size) await applyRatios(true);
 }
+function pendingCorrection() {
+  return $('library').open && !$('applyMeta').disabled;
+}
+function keepCorrection() {
+  if (!pendingCorrection()) return false;
+  $('libNote').textContent = '请先保存当前校对，再继续操作。';
+  $('applyMeta').focus();
+  return true;
+}
+function allowLeave() {
+  return !pendingCorrection() || confirm('放弃未保存的校对？');
+}
+function guardLibraryClose(event) {
+  if (!allowLeave()) event.preventDefault();
+}
+$('library').oncancel = guardLibraryClose;
+$('library').querySelector('form[method="dialog"]').onsubmit = guardLibraryClose;
+
 async function ingest(files, folder = false) {
-  if (busy) return;
-  const list = files.filter(isVideo);
+  if (busy || keepCorrection()) return;
+  const videos = files.filter(isVideo),
+    list = videos.filter((file) => file.size > 0),
+    empty = videos.length - list.length;
   if (!list.length) {
-    const text = '没有找到可用的视频文件。';
+    const text = empty ? '视频文件均为空，已保留原列表。' : '没有找到可用的视频文件。';
     if ($('library').open) $('libNote').textContent = text;
     else msg(text);
     return;
   }
+  forgetCorrection();
   if (folder) {
     libraryPool.clear();
     resetMatches();
@@ -90,6 +105,11 @@ async function ingest(files, folder = false) {
   }
   $('status').textContent =
     '已配 ' + movies.size + ' / 50 首。' + (movies.size < 50 ? '在素材库里查看未匹配项。' : '');
+  if (empty) {
+    const warning = '已跳过 ' + empty + ' 个空视频文件。';
+    $('status').textContent += warning;
+    if ($('library').open) $('libNote').textContent = warning;
+  }
 }
 function openLibrary() {
   cancelPreview();
@@ -102,8 +122,8 @@ function openLibrary() {
   inspect(rank);
 }
 $('multi').onclick = openLibrary;
-$('addFiles').onclick = () => $('movies').click();
-$('chooseFolder').onclick = () => $('folder').click();
+$('addFiles').onclick = () => !keepCorrection() && $('movies').click();
+$('chooseFolder').onclick = () => !keepCorrection() && $('folder').click();
 for (const id of ['movies', 'folder'])
   $(id).onchange = async () => {
     const files = [...$(id).files];
@@ -111,7 +131,7 @@ for (const id of ['movies', 'folder'])
     await ingest(files, id === 'folder');
   };
 $('clearPool').onclick = () => {
-  if (!confirm('清空当前列表和本机记住的选片记录？不会删除视频文件。')) return;
+  if (keepCorrection() || !confirm('清空当前列表和本机记住的选片记录？不会删除视频文件。')) return;
   libraryPool.clear();
   storePrefs(new Map());
   resetMatches();
@@ -177,7 +197,7 @@ function renderLibrary() {
     b.title = sub;
     b.setAttribute('aria-pressed', String(r === inspecting));
     b.onclick = () => {
-      if (!$('applyMeta').disabled && !confirm('放弃未保存的校对？')) return;
+      if (!allowLeave()) return;
       inspect(r);
     };
     list.append(b);
@@ -252,9 +272,42 @@ $('fixMeta').oninput = (e) => {
     }
   }
 };
+// Allow one rollback while the library is open. Subsequent corrections and
+// video choices invalidate it so they cannot be overwritten by an old snapshot.
+let lastCorrection = null;
+function forgetCorrection() {
+  lastCorrection = null;
+  $('undoAI').hidden = true;
+}
+$('library').addEventListener('close', forgetCorrection);
+$('undoAI').onclick = () => {
+  if (!lastCorrection || busy || keepCorrection()) return;
+  const previous = lastCorrection;
+  forgetCorrection();
+  pins.clear();
+  for (const [r, file] of previous.pins) pins.set(r, file);
+  for (const [row, meta, ratio] of previous.rows) {
+    row.meta = meta;
+    row.ratio = ratio;
+  }
+  markDirty();
+  refreshMatches();
+  showMovie();
+  sync();
+  renderLibrary();
+  inspect(inspecting);
+  $('libNote').textContent = '已撤销上次 JSON 校对，恢复原匹配。';
+};
 async function correct(changes) {
+  forgetCorrection();
   for (const [r, m] of changes) {
-    if (chartKey(m) !== chartKey(tracks[r - 1].meta)) pins.delete(r);
+    const old = tracks[r - 1].meta;
+    // Incomplete charts have no persistent key but still have distinct identities.
+    if (
+      old.difficulty !== m.difficulty ||
+      (titleKey(old.name) || old.name) !== (titleKey(m.name) || m.name)
+    )
+      pins.delete(r);
     tracks[r - 1].meta = m;
   }
   markDirty();
@@ -283,15 +336,21 @@ $('fixMeta').onsubmit = async (e) => {
   }
 };
 $('goEdit').onclick = () => {
+  if (!allowLeave()) return;
   $('library').close();
   go(inspecting);
 };
 async function chooseFile(file, r = inspecting) {
+  if (busy || keepCorrection()) return;
   const libraryOpen = $('library').open;
   const warn = (text) => {
     if (libraryOpen) $('libNote').textContent = text;
     else msg(text);
   };
+  if (file && !file.size) {
+    warn('视频文件为空，请重新选择。');
+    return;
+  }
   if (file && !isVideo(file)) {
     warn('请选视频文件。');
     return;
@@ -310,30 +369,48 @@ async function chooseFile(file, r = inspecting) {
     )
       return;
   }
+  const t = tracks[r - 1],
+    before = matches;
+  let ratio = '';
+  if (file) {
+    const token = Symbol();
+    loading.set('video', token);
+    pictureState();
+    try {
+      ratio = await detect(file, true);
+      if (loading.get('video') !== token) return;
+    } finally {
+      if (loading.get('video') === token) loading.delete('video');
+      pictureState();
+    }
+  }
+  // A newer choice, removal, project change or unsaved correction takes priority.
+  if (
+    busy ||
+    matches !== before ||
+    tracks[r - 1] !== t ||
+    libraryOpen !== $('library').open ||
+    (libraryOpen ? inspecting !== r || pendingCorrection() : rank !== r)
+  )
+    return;
+  if (ratio == null) {
+    const problem = ratio === null ? '浏览器无法读取视频画面' : '读取视频信息超时';
+    if (!confirm(problem + '，可能无法预览或导出。仍要指定此文件吗？')) {
+      warn('已保留原来的选片。');
+      return;
+    }
+  }
   pinVideo(r, file);
   refreshMatches();
+  if (ratio && !t.manualRatio && ratio !== t.ratio) {
+    t.ratio = ratio;
+    markDirty();
+  }
   showMovie();
   sync();
   if (libraryOpen) {
     renderLibrary();
     inspect(r);
-  }
-  const t = tracks[r - 1];
-  if (file && !t.manualRatio) {
-    const a = await detect(file);
-    if (
-      a &&
-      !busy &&
-      movies.get(r) === file &&
-      tracks[r - 1] === t &&
-      !t.manualRatio &&
-      a !== t.ratio
-    ) {
-      t.ratio = a;
-      markDirty();
-      sync();
-      hint();
-    }
   }
 }
 $('useFile').onclick = () => chooseFile(libraryPool.get($('suggestions').value));
@@ -366,7 +443,14 @@ function resetReview() {
   $('aiNote').textContent = '';
   $('aiApply').textContent = '检查内容';
 }
+$('aiDialog').onclose = () => {
+  if ($('aiDialog').open) return;
+  $('aiValue').value = '';
+  $('promptText').value = '';
+  resetReview();
+};
 $('aiBtn').onclick = () => {
+  if (keepCorrection()) return;
   const ranks = tracks.flatMap((t, i) => (completeInfo(t.meta) ? [] : [i + 1]));
   $('aiSummary').textContent = ranks.length
     ? '还有 ' + ranks.length + ' 首待校对，提示词只问这些排名。'
@@ -389,7 +473,7 @@ $('promptCopy').onclick = async () => {
   } catch {
     prompt.hidden = false;
     prompt.select();
-    $('aiNote').textContent = '请按 Ctrl+C 复制。';
+    if (!reviewed) $('aiNote').textContent = '请按 Ctrl+C 复制。';
   }
 };
 $('aiValue').oninput = resetReview;
@@ -398,13 +482,22 @@ $('aiApply').onclick = async () => {
     const data = reviewed;
     resetReview();
     $('aiDialog').close();
+    const previous = {
+      rows: tracks.map((row) => [row, row.meta, row.ratio]),
+      pins: new Map(pins),
+    };
     await correct(data);
+    if ($('library').open) {
+      lastCorrection = previous;
+      $('undoAI').hidden = false;
+    }
     $('libNote').textContent = '已更新 ' + data.size + ' 首。记得保存工程。';
     return;
   }
   try {
     const changes = parseCorrection($('aiValue').value, tracks);
     const differences = [];
+    const display = (value) => (value === '' || value == null ? '—' : value);
     for (const [r, m] of changes) {
       const old = tracks[r - 1].meta;
       const keys = Object.keys(m).filter((k) => m[k] !== old[k]);
@@ -423,7 +516,7 @@ $('aiApply').onclick = async () => {
         'B' +
           r +
           '　' +
-          keys.map((k) => labels[k] + ' ' + (old[k] || '—') + ' → ' + (m[k] || '—')).join('，'),
+          keys.map((k) => labels[k] + ' ' + display(old[k]) + ' → ' + display(m[k])).join('，'),
       );
     }
     if (!changes.size) throw Error('没有需要更新的字段。');

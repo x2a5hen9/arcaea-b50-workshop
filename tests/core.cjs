@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const rules = ['boards','patterns','recognition','metadata','matching','search','timeline','replay'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut, pairCharts, validDay, badgeUnits, replayFloor } = vm.runInNewContext(
-  rules.join('\n') + '\n;({missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut,pairCharts,validDay,badgeUnits,replayFloor})'
+const { preferredFile, fileKey, chartKey, missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut, pairCharts, validDay, badgeUnits, replayFloor } = vm.runInNewContext(
+  rules.join('\n') + '\n;({preferredFile, fileKey, chartKey, missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut,pairCharts,validDay,badgeUnits,replayFloor})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -24,6 +24,10 @@ const {group, dupes, skipped} = matchByRank(files.map(name => ({name})));
 assert.deepEqual([...group.keys()], [50]);
 assert.deepEqual([...dupes], [1]);
 assert.equal(skipped, 3);
+const covers = matchByRank(['B01.png','b1B.jpg','b50-A.webp','B4.jpeg','B3.mp4','B51.jpg','A.png'].map(name=>({name})),/\.(png|jpe?g|webp)$/i);
+assert.deepEqual([...covers.group.keys()], [50,4]);
+assert.deepEqual([...covers.dupes], [1]);
+assert.equal(covers.skipped, 3);
 
 const tracks = Array.from({length: 50}, () => ({pages: [{}], ratio: '4:3'}));
 tracks[49].pages = [{start: 1.2, end: 2.3}, {start: 2.3, end: 3}];
@@ -138,3 +142,40 @@ assert.equal(replayFloor(bottom,last,49),12.825)
 assert.equal(replayFloor(bottom,last,48),null)
 assert.equal(replayFloor(bottom,{...last,floor:13},49),null)
 console.log('OK: badge precision and B50 floor fallback')
+
+// Exercise the real ZIP writer without allocating several GiB.
+const {packer} = vm.runInNewContext(
+  fs.readFileSync(path.join(__dirname,'..','src','export','images.js'),'utf8')+'\n;({packer})',
+  {TextEncoder, Blob, $:()=>({})}
+)
+const small = packer(103)
+small.add('a',new Uint8Array(3))
+assert.equal(small.finish().size,103)
+assert.throws(()=>small.add('b',new Uint8Array(1)),/ZIP/)
+assert.equal(small.finish().size,103)
+console.log('OK: ZIP length includes central directory and end record')
+
+assert.equal(chartKey({name:'!!!',difficulty:'FTR'}),'')
+assert.equal(chartKey({name:'α',difficulty:''}),'')
+assert.equal(lookup('Testify [FTR] [BYD].mp4')[0].status,'难度不符')
+assert.equal(lookup('Testify [BYD].mp4.exe')[0].file,null)
+assert.equal(lookup('Ｂ０１－Ｔｅｓｔｉｆｙ [ＢＹＤ].MP4')[0].status,'已匹配')
+const sameName=['left','right'].map(folder=>({name:'Testify.mp4',webkitRelativePath:folder+'/Testify.mp4',size:1,lastModified:2}))
+assert.equal(matchLibrary(tags,sameName)[0].status,'重复视频')
+assert.equal(matchLibrary(tags,sameName,new Set(),new Map([[1,sameName[1]]]))[0].file,sameName[1])
+console.log('OK: ambiguous labels, Unicode, empty identities and duplicate folder names')
+
+const flat={name:'Testify.mp4',size:1,lastModified:2}
+const filesByKey=files=>new Map(files.map(file=>[fileKey(file),file]))
+const individual=filesByKey([flat])
+const folders=filesByKey(sameName)
+assert.equal(preferredFile(folders,fileKey(sameName[1])),sameName[1])
+assert.equal(preferredFile(folders,fileKey(flat)),undefined)
+assert.equal(preferredFile(filesByKey([sameName[0]]),fileKey(flat)),sameName[0])
+assert.equal(preferredFile(filesByKey([sameName[0]]),fileKey(sameName[1])),undefined)
+assert.equal(preferredFile(individual,fileKey(sameName[1])),flat)
+for (const changed of [{lastModified:3},{size:2},{webkitRelativePath:'left/other.mp4'}])
+  assert.equal(preferredFile(individual,fileKey({...sameName[0],...changed})),undefined)
+for (const key of ['{','null','{}','[1,2,3]','["Testify.mp4",1,2,3]',null])
+  assert.equal(preferredFile(individual,key),undefined)
+console.log('OK: remembered choices, ambiguous sources and malformed storage')

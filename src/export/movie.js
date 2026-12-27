@@ -22,7 +22,10 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
       const ctx = source ? new OfflineAudioContext(2, length, SR) : null;
       if (ctx) {
         for (;;) {
-          if (!item) item = await source.next();
+          if (!item) {
+            item = await source.next();
+            checkStop();
+          }
           if (item.done || item.value.timestamp >= until) break;
           const { buffer, timestamp: t } = item.value,
             end = t + buffer.duration;
@@ -39,6 +42,7 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
       const data = ctx
         ? await ctx.startRendering()
         : new AudioBuffer({ numberOfChannels: 2, length, sampleRate: SR });
+      checkStop();
       const edge = Math.min(3360, Math.floor((frames * 800) / 3));
       for (let c = 0; c < 2; c++) {
         const pcm = data.getChannelData(c);
@@ -86,6 +90,9 @@ async function makeMP4(list, total, tail, name) {
           types: [{ description: 'MP4 视频', accept: { 'video/mp4': ['.mp4'] } }],
         });
       } catch (e) {
+        // Only dismissing the picker is a silent cancellation. A later AbortError
+        // can mean a failed disk commit or decoder failure.
+        if (e.name === 'AbortError') return;
         if (e.name !== 'SecurityError' || total > 60 * 180) throw e;
       }
     } else if (total > 60 * 180) throw Error('长视频请用桌面版 Chrome 或 Edge 保存。');
@@ -161,6 +168,7 @@ async function makeMP4(list, total, tail, name) {
       if (runFrame % 120 === 0) {
         step = '合成声音';
         await sound.add((await audio.next()).value);
+        checkStop();
         step = active ? '合成视频' : '合成片尾';
       }
       await pictures.add(frames / FPS, 1 / FPS, { keyFrame });
@@ -309,6 +317,8 @@ async function makeMP4(list, total, tail, name) {
     await outputFile.finalize();
     checkStop();
     if (writer) {
+      // A close commits the temporary file. It can no longer be cancelled.
+      $('cancel').disabled = true;
       await writer.close();
       writer = null;
     } else download(new Blob([target.buffer], { type: 'video/mp4' }), name);
@@ -318,19 +328,19 @@ async function makeMP4(list, total, tail, name) {
   } catch (e) {
     if (writer) await writer.abort().catch(() => {});
     if (outputFile?.state === 'started') await outputFile.cancel().catch(() => {});
-    if (abort || e.name === 'AbortError') {
-      if (abort) {
-        $('status').textContent = '已取消导出。';
-        msg('已取消导出。');
-      }
+    if (abort) {
+      $('status').textContent = '已取消导出。';
+      msg('已取消导出。');
       return;
     }
     console.error(step, e);
     const error =
       (active ? 'B' + active.r + ' 第 ' + (active.j + 1) + ' 页 · ' : '') +
-      (e.name === 'Error' && /[一-龥]/.test(e.message)
-        ? e.message
-        : step + '失败，请检查素材或选择其他保存位置。');
+      (e.name === 'QuotaExceededError'
+        ? '保存空间不足，请释放空间或更换保存位置。'
+        : e.name === 'Error' && /[一-龥]/.test(e.message)
+          ? e.message
+          : step + '失败，请检查素材或选择其他保存位置。');
     if (active) go(active.r, active.j);
     $('rangeTabs').hidden = $('songRangeBox').hidden = $('untrimmed').hidden = true;
     $('status').textContent = error;
@@ -344,6 +354,7 @@ async function makeMP4(list, total, tail, name) {
   } finally {
     tailInput?.dispose();
     input?.dispose();
+    $('cancel').disabled = false;
     busy = false;
     if (job.open) job.close();
     title.textContent = old;

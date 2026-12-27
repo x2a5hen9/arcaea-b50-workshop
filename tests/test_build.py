@@ -3,6 +3,8 @@ import csv
 import importlib
 import io
 import tempfile
+import subprocess
+import sys
 import unittest
 import zipfile
 from unittest.mock import patch
@@ -66,6 +68,40 @@ class FallbackTest(unittest.TestCase):
         self.assertEqual([r['n'] for r in rows], [66, 42, 120])
         self.assertEqual([r['cursor'] for r in rows], [0, 66, 108])
         self.assertEqual(len(composer.plan(self.pack, self.folder, True)[0]), 2)
+
+    def test_frame_boundaries(self):
+        # Same endpoint rounding as the browser split tool and MP4 exporter.
+        for end, frames in [('.092', 6), ('1800.008', 108000), ('.091', None), ('1800.009', None)]:
+            with self.subTest(end=end), patch.object(self.pack, 'read', return_value=(
+                '排名,原片起点秒,原片终点秒,叠图,高,宽\n'
+                f'B50,0,{end},01-B50-P01.png,840,1120\n').encode()):
+                if frames is None:
+                    with self.assertRaisesRegex(ValueError, '每页时长'):
+                        composer.plan(self.pack, self.folder, False)
+                else:
+                    rows, _ = composer.plan(self.pack, self.folder, False)
+                    self.assertEqual(rows[0]['n'], frames)
+
+    def test_cancel_during_probe(self):
+        archive = self.folder / 'input.zip'
+        archive.write_bytes(self.pack.fp.getvalue())
+        children = []
+        spawn = subprocess.Popen
+
+        def delayed_probe(command, **kwargs):
+            child = spawn([sys.executable, '-c', 'import time; time.sleep(2)'], **kwargs)
+            children.append(child)
+            return child
+
+        # The request arrives just after the probe is launched.
+        with patch.object(composer.subprocess, 'Popen', side_effect=delayed_probe):
+            with self.assertRaises(InterruptedError):
+                composer.compose(archive, self.folder, self.folder, ff='ffmpeg',
+                                 cancelled=lambda: bool(children), log=lambda _: None)
+        self.assertEqual(len(children), 1)
+        self.assertIsNotNone(children[0].poll())
+        self.assertFalse(list(self.folder.glob('b50_*')))
+        self.assertFalse(list(self.folder.glob('B50-逐曲*')))
 
     def test_turn_regions(self):
         rows, _ = composer.plan(self.pack, self.folder, False)

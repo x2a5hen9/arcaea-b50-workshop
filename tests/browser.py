@@ -1,5 +1,7 @@
 """Optional integration check with Playwright and local Chrome. Run after build.py."""
+import argparse
 from pathlib import Path
+from browser_env import address, launch, use_opus
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
@@ -219,12 +221,54 @@ def check_replay(page):
     page.click('#editTab')
 
 
-def check(page, url, tmp):
+def check_art(page):
+    assert page.evaluate("""async () => {
+      const c=document.createElement('canvas')
+      c.width=c.height=120
+      const blob=await new Promise(resolve=>c.toBlob(resolve))
+      const f=name=>new File([blob],name,{type:'image/png'})
+      const input=$('artFile'), files=new DataTransfer()
+      for(const name of ['B01.png','B50.png','B2.png','B02-copy.png','other.png'])
+        files.items.add(f(name))
+      input.files=files.files
+      await input.onchange()
+      const pending=batchArt([f('B03.png'),f('B04.png')])
+      $('cancel').click()
+      await pending
+      if(busy || $('job').open || tracks.filter(t=>jackets.has(t)).length!==2) return false
+      const row=tracks[49]
+      row.date='2026-12-23'
+      row.ratio='16:9'
+      const songs=tracks.map((_,i)=>({rank:i+1,pages:[{start:0,end:2,text:'A'},{text:'B'}]}))
+      row.meta.name='Old'
+      songs[49].name='Another'
+      const yes=window.confirm
+      let warning=''
+      window.confirm=text=>{warning=text;return false}
+      try {await openProject({version:1,songs,rank:49,page:1})}
+      finally {window.confirm=yes}
+      if(!warning.includes('B50') || tracks[49]!==row) return false
+      songs[49].name=row.meta.name
+      await openProject({version:1,songs,rank:49,page:1})
+      look.resultCard=look.chapters=true
+      if(pg!==1 || titleRank()!==50 || artRank()!==49) return false
+      const title='Operation Spectrum Battle Theme'
+      const {lines,size}=resultTitle(title)
+      font(size,false,readingFace)
+      return lines.every(s=>g.measureText(s).width<=472) && lines.join(' ')===title &&
+        jackets.has(tracks[0]) && jackets.has(tracks[49]) &&
+        tracks[49].date===row.date && tracks[49].ratio===row.ratio
+    }""")
+
+
+def check(page, url, tmp, opus=False):
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.on('dialog', lambda dialog: dialog.accept())
     page.set_default_timeout(12000)
-    page.goto(url.as_uri())
+    page.goto(address(url.relative_to(ROOT).as_posix()))
+    if opus:
+        use_opus(page)
     page.click('#demo')
     page.fill('#review', '测试 **重点**')
     page.fill('#clipOut','3.457')
@@ -409,7 +453,8 @@ def check(page, url, tmp):
     check_trim(page)
     page.evaluate("track().pages=[{text:'A'},{text:'B'},{start:.05,end:.25,text:'C'}];go(50,2)")
     page.set_input_files('#media', video_file)
-    page.wait_for_function('video.readyState>=2 && video.videoWidth===1920 && video.videoHeight===1080')
+    # The previous clip is also 1080p and remains visible until replacement succeeds.
+    page.wait_for_function("movies.get(50)?.name==='test.mp4' && video.readyState>=2 && video.videoWidth===1920 && video.videoHeight===1080")
     assert abs(page.evaluate('video.duration') - 0.3) < 0.05
     # Hotkeys leave typing alone and work after dragging the seek bar.
     page.fill('#review','')
@@ -488,7 +533,7 @@ def check(page, url, tmp):
     page.keyboard.press('Escape')
     page.evaluate("""async () => {
       const names=['Edited [ETR 10].mp4','Edited [ETR 10] (1).mp4']
-      await ingest(names.map(name=>new File([],name)))
+      await ingest(names.map(name=>new File([name],name)))
     }""")
     assert page.evaluate("matches[49].status==='重复视频' && movies.size===0")
     page.click('#findVideos')
@@ -523,15 +568,20 @@ def check(page, url, tmp):
     assert not page.evaluate("accessDraft('get')")
     assert page.evaluate("""layoutNote({text:'分'.repeat(16)+'FAR'}).lines.at(-1).map(c=>c[0]).join('') === 'FAR'""")
     check_home_replay(page)
+    page.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
+    check_art(page)
     assert not errors, errors
     print('OK:', url.name)
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--opus', action='store_true', help='test-only alternative for Chromium without AAC')
+    args = parser.parse_args()
     with TemporaryDirectory() as dirname, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(channel='chrome', headless=True)
+        browser = launch(playwright)
         for entry in ['src/index.html', 'dist/B50模板工坊.html']:
             tab = browser.new_page()
-            check(tab, ROOT / entry, Path(dirname))
+            check(tab, ROOT / entry, Path(dirname), args.opus)
             tab.close()
         browser.close()

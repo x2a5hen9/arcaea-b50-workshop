@@ -1,4 +1,6 @@
 'use strict';
+// A slow image decode or file read must not replace a more recent selection.
+let importRevision = 0;
 async function decode(url) {
   let img = new Image();
   img.src = url;
@@ -23,7 +25,9 @@ async function decodeBoard(file) {
 }
 async function importBoard(file) {
   if (busy) return;
+  const revision = ++importRevision;
   const im = await decodeBoard(file);
+  if (revision !== importRevision || busy) return;
   return startBoard(im);
 }
 async function startBoard(im, history = []) {
@@ -33,7 +37,6 @@ async function startBoard(im, history = []) {
     return;
   const a = createAtlas(im, format);
   studio();
-  resetDownload();
   movies.clear();
   showMovie();
   atlas = a;
@@ -84,6 +87,7 @@ function resetDownload() {
     URL.revokeObjectURL(a.href);
     a.removeAttribute('href');
     a.hidden = true;
+    if ($('status').textContent.startsWith('已打包')) $('status').textContent = '';
   }
 }
 function download(blob, name) {
@@ -118,10 +122,35 @@ $('save').onclick = () => {
 };
 pick('load', 'project', async (f) => {
   if (f.size > 160000000) throw Error('工程文件过大');
-  const data = JSON.parse((await f.text()).replace(/^\uFEFF/, ''));
-  await openProject(data);
+  const revision = ++importRevision;
+  const text = await f.text();
+  if (revision !== importRevision || busy) return;
+  const data = JSON.parse(text.replace(/^\uFEFF/, ''));
+  await openProject(data, false, revision);
 });
-async function openProject(data, recovering = false) {
+function confirmLegacy(list) {
+  const mismatch = list.flatMap((song, i) => {
+    const name = tracks[i].meta.name;
+    if (
+      !name ||
+      typeof song.name !== 'string' ||
+      !song.name.trim() ||
+      titleKey(name) === titleKey(song.name)
+    )
+      return [];
+    return ['B' + (i + 1) + '　' + song.name.slice(0, 40) + ' → ' + name.slice(0, 40)];
+  });
+  if (mismatch.length)
+    return confirm(
+      mismatch.length +
+        ' 首曲名与当前分表不同。\n' +
+        mismatch.slice(0, 3).join('\n') +
+        '\n仍按排名覆盖点评、选段和星级？',
+    );
+  return confirm('按 B1 到 B50 的排名导入点评、选段和星级？请确认分表顺序一致。');
+}
+async function openProject(data, recovering = false, revision = ++importRevision) {
+  if (revision !== importRevision || busy) return;
   if (data?.format === 'b50-look-v1') throw Error('请在「外观」里套用此文件。');
   if (!data || typeof data !== 'object') throw Error('工程文件无效');
   const legacy = Array.isArray(data.songs) && data.songs.length === 50 && data.version === 1;
@@ -129,26 +158,43 @@ async function openProject(data, recovering = false) {
   const list = legacy ? data.songs : data.tracks;
   if ((!legacy && data.format !== 'b50-overlay-v1') || !Array.isArray(list) || list.length !== 50)
     throw Error('请选择工坊 JSON 或旧版逐曲工程。');
+  if (!legacy && data.player != null && typeof data.player !== 'string')
+    throw Error('工程署名格式有误');
   const fresh = list.map((a, i) => {
     if (
-      !Array.isArray(a.pages) ||
+      !Array.isArray(a?.pages) ||
       a.pages.length < 1 ||
       a.pages.length > 20 ||
       (legacy && a.rank !== i + 1)
     )
       throw Error('第 ' + (i + 1) + ' 首的页数或排名有误');
-    const item = clean();
-    if (!legacy && a.meta) item.meta = cleanMeta(a.meta);
-    if (legacy) item.meta = tracks[i].meta;
+    const item = legacy ? { ...tracks[i] } : clean();
+    if (!legacy && a.meta != null) {
+      try {
+        item.meta = cleanMeta(a.meta);
+      } catch (error) {
+        throw Error('B' + (i + 1) + ' · ' + error.message);
+      }
+    }
+    if (legacy && jackets.has(tracks[i])) jackets.set(item, jackets.get(tracks[i]));
     if (Number.isInteger(a.rating) && a.rating >= 0 && a.rating <= 5) item.rating = a.rating;
     if (['16:9', '4:3'].includes(a.ratio)) item.ratio = a.ratio;
     if (a.manualRatio === true) item.manualRatio = true;
     if (Number.isInteger(a.theme) && a.theme >= -1 && a.theme <= 4) item.theme = a.theme;
     if (typeof a.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.date)) item.date = a.date;
-    item.pages = a.pages.map((p) => {
-      if (typeof p.text !== 'string' || p.text.length > 3000) throw Error('文案字段有误');
+    item.pages = a.pages.map((p, j) => {
+      const location = 'B' + (i + 1) + ' 第 ' + (j + 1) + ' 页 · ';
+      if (typeof p?.text !== 'string' || p.text.length > 3000)
+        throw Error(location + '文案字段有误');
       let q = { text: p.text };
-      for (const k of ['start', 'end']) if (Number.isFinite(p[k]) && p[k] >= 0) q[k] = p[k];
+      for (const k of ['start', 'end']) {
+        if (p[k] == null) continue;
+        if (!Number.isFinite(p[k]) || p[k] < 0) {
+          if (legacy) continue;
+          throw Error(location + (k === 'start' ? '起点' : '终点') + '时间无效');
+        }
+        q[k] = p[k];
+      }
       return q;
     });
     return item;
@@ -158,7 +204,7 @@ async function openProject(data, recovering = false) {
   const credits = legacy ? null : readEnding(data.ending);
   const historyData = legacy ? null : await unpackReplay(data.replay);
   let a = legacy ? atlas : null;
-  if (!legacy && data.cards) {
+  if (!legacy && data.cards != null && data.cards !== '') {
     if (typeof data.cards !== 'string' || !data.cards.startsWith('data:image/png;base64,'))
       throw Error('工程成绩卡无效');
     const im = await decode(data.cards);
@@ -168,15 +214,8 @@ async function openProject(data, recovering = false) {
     a.height = 1000;
     a.getContext('2d').drawImage(im, 0, 0);
   }
-  if (
-    (legacy || dirty) &&
-    !confirm(
-      legacy
-        ? '按 B1 到 B50 的排名导入旧版锐评和星级，会替换现有文案。请确认分表顺序一致。'
-        : '放弃当前未保存的内容并打开工程？',
-    )
-  )
-    return;
+  if (revision !== importRevision || busy) return;
+  if (legacy ? !confirmLegacy(list) : dirty && !confirm('放弃当前未保存的内容并打开工程？')) return;
   studio();
   resetDownload();
   if (!legacy) {
@@ -202,7 +241,8 @@ async function openProject(data, recovering = false) {
   dirty = recovering;
   if (legacy) markDirty();
   rank = r;
-  pg = Number.isInteger(data.pg) && tracks[r - 1].pages[data.pg] ? data.pg : 0;
+  const page = legacy ? (data.page ?? data.pg) : data.pg;
+  pg = Number.isInteger(page) && tracks[r - 1].pages[page] ? page : 0;
   showMovie();
   sync();
   $('format').textContent = '';
@@ -213,7 +253,7 @@ async function openProject(data, recovering = false) {
   if (recovering) msg('已恢复草稿，视频请重新选择。');
 }
 window.onbeforeunload = (e) => {
-  if (dirty || busy) {
+  if (dirty || busy || pendingCorrection()) {
     e.preventDefault();
     e.returnValue = '';
   }

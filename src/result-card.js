@@ -28,6 +28,38 @@ function judgementStrip(r) {
   ctx.putImageData(image, 0, 0);
   return (strips[r] = c);
 }
+// Fit the name to the title band without squeezing the glyphs horizontally.
+function resultTitle(name) {
+  const width = 472;
+  const fits = (s) => g.measureText(s).width <= width;
+  for (let size = 36; size >= 28; size -= 2) {
+    font(size, false, readingFace);
+    if (fits(name)) return { size, lines: [name] };
+  }
+  const size = 24;
+  font(size, false, readingFace);
+  const letters = Array.from(name);
+  let best,
+    cost = Infinity;
+  for (let i = 1; i < letters.length; i++) {
+    const first = letters.slice(0, i).join('').trimEnd();
+    if (!fits(first)) break;
+    const second = letters.slice(i).join('').trimStart();
+    if (!fits(second)) continue;
+    const penalty = /[\s:·—-]/u.test(letters[i - 1]) || /\s/u.test(letters[i]) ? 0 : width;
+    const balance = penalty + Math.abs(g.measureText(first).width - g.measureText(second).width);
+    if (balance < cost) {
+      best = [first, second];
+      cost = balance;
+    }
+  }
+  if (best) return { size, lines: best };
+  let first = '',
+    second = '';
+  while (letters.length && fits(first + letters[0])) first += letters.shift();
+  while (letters.length && fits(second + letters[0] + '…')) second += letters.shift();
+  return { size, lines: [first.trimEnd(), second.trim() + '…'] };
+}
 function drawResultCard(r, dark) {
   const { name, score, constant, ptt, difficulty } = tracks[r - 1].meta;
   const type = Object.keys(diffNames)
@@ -71,7 +103,20 @@ function drawResultCard(r, dark) {
   g.restore();
   g.save();
   g.letterSpacing = '-1px';
-  text(name, 1384, 136, 36, '#fff', 'left', false, 472, readingFace);
+  const { size, lines } = resultTitle(name);
+  lines.forEach((part, i) =>
+    text(
+      part,
+      1384,
+      lines.length === 1 ? 124 + Math.round(size / 3) : 118 + i * 28,
+      size,
+      '#fff',
+      'left',
+      false,
+      472,
+      readingFace,
+    ),
+  );
   g.restore();
   diamond(1397, 188, 14, color);
   diamond(1397, 188, 10, '#ffffff68');

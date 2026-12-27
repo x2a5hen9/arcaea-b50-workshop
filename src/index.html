@@ -171,6 +171,7 @@
             ><button class="slim" id="forward">›</button><span class="sp"></span
             ><button class="slim plain" id="del">删页</button>
           </div>
+          <button id="undoDelete" class="slim plain" hidden>撤销删页</button>
           <textarea id="review" rows="4" maxlength="1800" placeholder="写下打法或感受…"></textarea>
           <div id="hint"></div>
           <div class="row">
@@ -225,11 +226,21 @@
             hidden
           />
           <div class="row" id="artRow" hidden>
-            <button class="slim" id="pickArt" title="方形曲绘或 2360 × 1640 结算截图">
+            <button
+              class="slim"
+              id="pickArt"
+              title="单张替换当前曲，多张按 B01–B50 匹配。支持方形曲绘或 2360 × 1640 结算截图。"
+            >
               <canvas id="artIcon" width="68" height="68"></canvas><span id="artLabel"></span>
             </button>
             <button class="slim plain" id="resetArt" hidden>还原</button>
-            <input type="file" id="artFile" accept="image/jpeg,image/png,image/webp" hidden />
+            <input
+              type="file"
+              id="artFile"
+              multiple
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+            />
           </div>
           <div class="row" id="endingSettings">
             <label><input type="checkbox" id="endingOn" />片尾</label>
@@ -316,6 +327,7 @@
     <dialog id="library" aria-labelledby="libTitle">
       <form method="dialog" class="row">
         <h2 id="libTitle">素材库</h2>
+        <button type="button" class="slim" id="undoAI" hidden>撤销 JSON 校对</button>
         <span id="libCount" class="mint"></span><span class="sp"></span
         ><button class="plain slim">关闭 ×</button>
       </form>
@@ -415,6 +427,8 @@
       <p>把 AI 返回的 JSON 粘贴到下方。</p>
       <textarea
         id="aiValue"
+        spellcheck="false"
+        autocomplete="off"
         placeholder='[{"rank":1,"name":"曲名","difficulty":"FTR"}]'
         aria-label="AI 返回的 JSON"
       ></textarea>

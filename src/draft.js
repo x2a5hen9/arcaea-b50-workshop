@@ -3,6 +3,8 @@
 const draftKey = location.pathname;
 let draftConnection,
   draftTimer,
+  draftRevision = 0,
+  draftRetry = false,
   draftWarned = false;
 const draftDB = new Promise((resolve) => {
   const request = indexedDB.open('b50-workshop', 1);
@@ -29,19 +31,26 @@ async function accessDraft(action, data) {
 function cancelDraftTimer() {
   clearTimeout(draftTimer);
   draftTimer = null;
+  draftRetry = false;
+  draftRevision++;
 }
 function markDirty() {
   dirty = true;
+  resetDownload();
   cancelDraftTimer();
   draftTimer = setTimeout(flushDraft, 450);
 }
 async function flushDraft() {
-  if (!draftTimer) return;
+  if (!draftTimer && !draftRetry) return;
   cancelDraftTimer();
+  const revision = draftRevision;
   try {
     await accessDraft('put', projectData());
-    draftWarned = false;
+    if (revision === draftRevision) draftWarned = false;
   } catch {
+    // Retry on Save or hide, never in a loop or after switching projects.
+    if (revision !== draftRevision) return;
+    draftRetry = true;
     if (!draftWarned) msg('草稿未保存，请手动保存工程。');
     draftWarned = true;
   }
@@ -62,8 +71,9 @@ accessDraft('get')
   });
 $('restoreDraft').onclick = async () => {
   try {
+    const revision = ++importRevision;
     const data = await accessDraft('get');
-    if (document.body.classList.contains('home')) await openProject(data, true);
+    if (document.body.classList.contains('home')) await openProject(data, true, revision);
   } catch {
     msg('无法恢复草稿，请打开保存的工程。');
   }

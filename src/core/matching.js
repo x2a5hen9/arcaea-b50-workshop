@@ -1,12 +1,12 @@
 'use strict';
 // Exclude every file with an ambiguous rank, independently of selection order.
-function matchByRank(files) {
+function matchByRank(files, extension = /\.(mp4|m4v|mov|mkv|webm|avi)$/i) {
   const group = new Map(),
     dupes = new Set();
   let skipped = 0;
   for (const f of files) {
     const m = /^b(\d+)(?!\d)/i.exec(f.name);
-    if (!m || +m[1] < 1 || +m[1] > 50 || !/\.(mp4|m4v|mov|mkv|webm|avi)$/i.test(f.name)) {
+    if (!m || +m[1] < 1 || +m[1] > 50 || !extension.test(f.name)) {
       skipped++;
       continue;
     }
@@ -64,8 +64,30 @@ function isVideo(f) {
 function fileKey(f) {
   return JSON.stringify([f.webkitRelativePath || f.name, f.size, f.lastModified]);
 }
+// Individual file pickers omit directory information. Fall back only when the
+// same name, size and modification time identify a unique compatible file.
+function preferredFile(pool, saved) {
+  if (pool.has(saved)) return pool.get(saved);
+  let parts;
+  try {
+    parts = JSON.parse(saved);
+  } catch {
+    return;
+  }
+  if (!Array.isArray(parts) || parts.length !== 3 || typeof parts[0] !== 'string') return;
+  const [path, size, modified] = parts,
+    name = path.slice(path.lastIndexOf('/') + 1);
+  let candidate;
+  for (const file of pool.values()) {
+    if (file.name !== name || file.size !== size || file.lastModified !== modified) continue;
+    if (candidate || (path !== name && file.webkitRelativePath)) return;
+    candidate = file;
+  }
+  return candidate;
+}
 function chartKey(m) {
-  return m.name && m.difficulty ? titleKey(m.name) + '/' + m.difficulty : '';
+  const key = titleKey(m.name);
+  return key && m.difficulty ? key + '/' + m.difficulty : '';
 }
 function matchLibrary(tracks, files, ranked = new Set(files.map(fileKey)), pins = new Map()) {
   const videos = files.filter(isVideo).map(videoInfo);

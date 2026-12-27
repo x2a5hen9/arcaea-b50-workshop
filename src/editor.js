@@ -1,4 +1,6 @@
 'use strict';
+// Store only the last deletion per song. Replacing the project drops these keys.
+const deletedPages = new WeakMap();
 function nav() {
   $('fit').disabled = !movies.size;
   let total = 0;
@@ -26,6 +28,10 @@ function sync() {
   $('back').disabled = pg === 0;
   $('forward').disabled = pg === t.pages.length - 1;
   $('del').disabled = t.pages.length === 1;
+  const removed = deletedPages.get(t);
+  $('undoDelete').hidden = !removed;
+  $('undoDelete').disabled = t.pages.length >= 20;
+  if (removed) $('undoDelete').textContent = '撤销删除第 ' + (removed.index + 1) + ' 页';
   $('add').disabled = t.pages.length >= 20;
   $('mode').textContent =
     [t.meta.name, t.meta.difficulty].filter(Boolean).join(' · ') || (atlas ? '预览' : '示例');
@@ -82,9 +88,19 @@ $('add').onclick = () => {
 };
 $('del').onclick = () => {
   if (track().pages[pg].text && !confirm('删除当前页的锐评？')) return;
-  track().pages.splice(pg, 1);
+  const [page] = track().pages.splice(pg, 1);
+  deletedPages.set(track(), { page, index: pg });
   markDirty();
   go(rank, Math.max(0, pg - 1));
+};
+$('undoDelete').onclick = () => {
+  const row = track(),
+    removed = deletedPages.get(row);
+  if (!removed || row.pages.length >= 20 || busy) return;
+  deletedPages.delete(row);
+  row.pages.splice(removed.index, 0, removed.page);
+  markDirty();
+  go(rank, removed.index);
 };
 for (const k of ['ratio', 'date', 'theme'])
   $(k).onchange = () => {
@@ -117,7 +133,7 @@ function pick(btn, input, fn) {
 $('cancel').onclick = () => (abort = true);
 $('job').oncancel = (e) => {
   e.preventDefault();
-  abort = true;
+  if (!$('cancel').disabled) abort = true;
 };
 function studio() {
   $('board').multiple = false;
