@@ -12,15 +12,20 @@ function readEnding(data) {
     if (typeof s !== 'string' || s.length > 540) throw Error('片尾文字格式有误');
     result[key] = s.replace(/\r\n?/g, '\n');
   }
+  result.cues = {};
+  for (const key of ['intro', 'replay', 'ending']) {
+    if (data?.cues?.[key]) result.cues[key] = readCue(data.cues[key]);
+  }
+  if (result.audio && !result.cues.ending) result.cues.ending = readCue({ name: result.audio });
+  result.audio = result.cues.ending?.name || '';
   return result;
 }
 let ending,
-  endingFile = null,
   endingPreview = null,
   section;
 function setEnding(data = readEnding()) {
   ending = data;
-  endingFile = null;
+  musicFiles = {};
   section = Object.keys(sections).find((k) => ending[k].trim()) || 'thanks';
   syncEnding();
 }
@@ -35,12 +40,7 @@ function syncEnding() {
   const input = $('endingText');
   input.placeholder = sections[section][2];
   if (input.value !== ending[section]) input.value = ending[section];
-  const missing = ending.audio && !endingFile;
-  const btn = $('pickEndingAudio');
-  btn.textContent = missing ? '重新选择 · ' + ending.audio : ending.audio || '＋ 片尾音乐';
-  btn.title = ending.audio || '从头播放，片尾结束时淡出';
-  btn.classList.toggle('missing', !!missing);
-  $('removeEndingAudio').hidden = !ending.audio;
+  syncMusic();
 }
 function editEnding() {
   if (endingPreview) cancelPreview();
@@ -62,16 +62,12 @@ $('endingText').oninput = (e) => {
   ending[section] = e.target.value;
   editEnding();
 };
-pick('pickEndingAudio', 'endingAudio', (file) => {
-  endingFile = file;
-  ending.audio = file.name;
-  editEnding();
-});
-$('removeEndingAudio').onclick = () => {
-  endingFile = null;
-  ending.audio = '';
-  editEnding();
+$('endingAudio').onchange = () => {
+  const f = $('endingAudio').files[0];
+  $('endingAudio').value = '';
+  if (f) setMusic('ending', readCue({ name: f.name }), f);
 };
+$('removeEndingAudio').onclick = () => setMusic('ending', null);
 
 const endFont = '48px "Songti SC","SimSun","Noto Serif CJK SC",serif';
 const endMeasure = document.createElement('canvas').getContext('2d');
@@ -243,28 +239,15 @@ function paintEnding(ctx, scene, frame) {
 }
 setEnding();
 
-function endingGain(t, end) {
-  return Math.min(1, t / 0.6, Math.max(0, end - t) / 0.85);
-}
 function stopEnding() {
   const s = endingPreview;
   if (!s) return;
   endingPreview = null;
   cancelAnimationFrame(s.raf);
-  if (s.audio) {
-    s.audio.pause();
-    s.audio.removeAttribute('src');
-    s.audio.load();
-    URL.revokeObjectURL(s.url);
-  }
+  releaseMedia(s.audio);
   $('titles').hidden = true;
   $('tryEnding').textContent = '▶ 预览片尾';
   $('play').textContent = '▶ 播放';
-}
-function playEndingAudio(s) {
-  s.audio.play().catch(() => {
-    if (endingPreview === s && !s.paused) msg('无法播放片尾音乐，请换一个文件');
-  });
 }
 function toggleEndingPause() {
   const s = endingPreview;
@@ -272,7 +255,6 @@ function toggleEndingPause() {
   if (s.paused) {
     s.clock += performance.now() - s.paused;
     s.paused = 0;
-    if (s.audio && !s.audio.ended) playEndingAudio(s);
   } else {
     s.paused = performance.now();
     s.audio?.pause();
@@ -288,14 +270,7 @@ function previewEnding(demo = true, plan = endingPlan(ending), start = 0) {
   layer.hidden = false;
   $('tryEnding').textContent = '■ 停止';
   $('play').textContent = 'Ⅱ 暂停';
-  if (endingFile) {
-    s.url = URL.createObjectURL(endingFile);
-    s.audio = new Audio(s.url);
-    if (start) s.audio.currentTime = start;
-    s.audio.muted = video.muted;
-    s.audio.volume = 0;
-    playEndingAudio(s);
-  } else if (ending.audio) msg('请重新选择片尾音乐');
+  const parts = musicParts(plan);
   let last = -1;
   function tick() {
     if (endingPreview !== s) return;
@@ -306,10 +281,9 @@ function previewEnding(demo = true, plan = endingPlan(ending), start = 0) {
       draw();
       return;
     }
+    previewMusic(s, parts, t, !!s.paused);
     if (f !== last) {
       last = f;
-      if (s.audio)
-        s.audio.volume = endingGain(t, Math.min(plan.n / FPS, s.audio.duration || Infinity));
       paintEnding(ctx, scene, f);
     }
     s.raf = requestAnimationFrame(tick);

@@ -1523,3 +1523,15 @@ dialog details {
   #filmChapters section { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .recentLine .openRecent { flex: 1 0 100%; }
 }
+
+#cueDialog { width:min(480px,94vw); }
+.cueSource { margin:16px 0 10px; }
+#cueName { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#c6c7df; }
+#cueAudio, #cueVideo { display:block; width:100%; margin-bottom:14px; }
+#cueVideo { height:min(240px,33vh); background:#090914; border-radius:6px; }
+.cueFields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; }
+.cueFields label { display:grid; gap:5px; font-size:13px; color:#c6c7df; }
+.cueFields input { width:100%; color:#fff; }
+#cueInfo { margin-block:12px; font-size:13px; }
+#cueInfo.warn, button.plain.missing { color:#ffbe93; }
+#showCue,#introCue,#replayCue { margin-top:8px; }

@@ -117,7 +117,7 @@ function filmTime(frame) {
   return pad(Math.floor(s / 60)) + ':' + pad(s % 60);
 }
 function filmPlan() {
-  const clips = withLeads(pagePlan(false).filter(validClip), look);
+  const clips = attachShows(withLeads(pagePlan(false).filter(validClip), look));
   const tail = clips.length || hasReplay() ? endingPlan(ending) : null;
   const groups = [];
   let offset = 0;
@@ -151,7 +151,7 @@ function filmPlan() {
     }
     if (lead.intro)
       add(group('片头', '#bddbea'), lead.intro, '片头', () =>
-        titleSceneAt({ ...lead, n: lead.intro, chapter: 0 }),
+        titleSceneAt({ ...lead, n: lead.intro, chapter: 0, show: 0 }),
       );
     if (last !== k) {
       chapter = group(
@@ -162,8 +162,15 @@ function filmPlan() {
     }
     if (lead.chapter)
       add(chapter, lead.chapter, '章节转场', () =>
-        titleSceneAt({ ...lead, n: lead.chapter, intro: 0 }),
+        titleSceneAt({ ...lead, n: lead.chapter, intro: 0, show: 0 }),
       );
+    if (lead.show)
+      add(chapter, lead.show, 'B' + r + ' · 曲前演出', () => {
+        open();
+        if (!showFiles.has(track())) return openCue('show');
+        if (x.file) previewWithShow();
+        else previewTitle(titleScene({ ...lead, n: lead.show, chapter: 0, intro: 0 }), true);
+      });
     const row = tracks[r - 1];
     const warning = !x.file ? '缺视频' : p.end > durations.get(x.file) + 0.01 ? '超出视频' : '';
     add(

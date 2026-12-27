@@ -2,12 +2,6 @@
 function pagePlan(single) {
   return planClips(tracks, movies, single ? { rank, pg } : null);
 }
-function chooseEndingAudio() {
-  $('exports').close();
-  switchEditor(true);
-  $('pickEndingAudio').scrollIntoView({ block: 'center' });
-  $('pickEndingAudio').click();
-}
 function jumpTo(x, el) {
   $('exports').close();
   switchEditor(false);
@@ -58,7 +52,7 @@ function planUI(mode = 'allClips') {
   const pair = range && canCut(selection);
   $('cutOption').hidden = !pair;
   const cut = pair && $('cutOnly').checked;
-  const list = cut ? cutBoundary(selection) : selection;
+  const list = single ? selection : attachShows(cut ? cutBoundary(selection) : selection, cut);
   const btn = $('makeMovie'),
     note = $('expNote');
   function prompt(title, label, action, caption = '') {
@@ -68,10 +62,22 @@ function planUI(mode = 'allClips') {
     note.textContent = caption;
     note.hidden = !caption;
   }
+  function askMusic(key) {
+    prompt(
+      '请重新选择' + cueLabels[key],
+      '去选择音乐',
+      () => {
+        $('exports').close();
+        switchEditor(true);
+        openCue(key);
+      },
+      ending.cues[key].name,
+    );
+  }
   if (mode === 'allClips' && !list.length && ending.enabled && hasReplay()) {
     const tail = endingPlan(ending);
-    if (ending.audio && !endingFile)
-      return prompt('请重新选择片尾音乐', '去选择音乐', chooseEndingAudio, ending.audio);
+    const missing = missingMusic([], tail);
+    if (missing) return askMusic(missing);
     return prompt(
       '仅片尾 · ' + clockText(tail.n / FPS),
       '导出片尾 MP4',
@@ -97,11 +103,7 @@ function planUI(mode = 'allClips') {
         () => jumpTo(x, 'multi'),
         '选择视频文件夹，按曲名或编号自动匹配。',
       );
-    return prompt(
-      'B' + x.r + ' 缺少视频。',
-      '选择 B' + x.r + ' 的视频',
-      () => jumpTo(x, 'pick'),
-    );
+    return prompt('B' + x.r + ' 缺少视频。', '选择 B' + x.r + ' 的视频', () => jumpTo(x, 'pick'));
   }
   const bad = list.find((x) => !validClip(x));
   if (!list.length || bad) {
@@ -122,9 +124,21 @@ function planUI(mode = 'allClips') {
     return prompt(label + '的点评超过 11 行', '去修改点评', () => jumpTo(overflow, 'review'));
   }
   const tail = mode === 'allClips' ? endingPlan(ending) : null;
-  if (tail && ending.audio && !endingFile) {
-    return prompt('请重新选择片尾音乐', '去选择音乐', chooseEndingAudio, ending.audio);
-  }
+  const needShow = list.find((x) => x.lead?.show && !showFiles.has(tracks[x.r - 1]));
+  if (needShow)
+    return prompt(
+      'B' + needShow.r + ' 缺少曲前演出',
+      '选择演出视频',
+      () => {
+        $('exports').close();
+        switchEditor(false);
+        go(needShow.r, needShow.j);
+        openCue('show');
+      },
+      tracks[needShow.r - 1].show.name,
+    );
+  const needMusic = missingMusic(list, tail);
+  if (needMusic) return askMusic(needMusic);
   const total = movieFrames(list) + (tail?.n || 0),
     count = new Set(list.map((x) => x.r)).size;
   const firstRank = list[0].r,
@@ -153,6 +167,7 @@ function planUI(mode = 'allClips') {
     () => makeMP4(list, total, tail, fileLabel + '.mp4'),
     '1080p · 60 帧 · 保留原声' +
       (list[0].lead?.intro ? ' · 片头' : '') +
+      (list.some((x) => x.lead?.show) ? ' · 曲前演出' : '') +
       (list.some((x) => x.lead?.chapter) ? ' · 章节转场' : '') +
       (tail ? (hasReplay() ? ' · 回溯与片尾' : ' · 片尾') : '') +
       (!single &&

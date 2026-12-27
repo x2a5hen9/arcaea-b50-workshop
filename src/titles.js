@@ -126,9 +126,9 @@ function jacket(r, x, y, size) {
     starPoint(x, y, size * 0.21);
   }
 }
-function openingMosaic(t, accent) {
+function openingMosaic(t, accent, duration) {
   const move = 1 - easeTitle(t / 1.7);
-  const drift = 18 * (0.5 - t / 4);
+  const drift = 18 * (0.5 - t / duration);
   g.save();
   g.translate(1407 + move * 55, 540 + drift);
   g.scale(0.95, 0.95);
@@ -302,8 +302,8 @@ function paintTitle(ctx, scene, f) {
     }
     g.globalAlpha = 1;
     if (intro) {
-      if (lead.chapter) g.globalAlpha = 1 - easeTitle((t - 3.55) / 0.45);
-      openingMosaic(t, accent);
+      if (lead.chapter) g.globalAlpha = 1 - easeTitle((t - (lead.intro / FPS - 0.45)) / 0.45);
+      openingMosaic(t, accent, lead.intro / FPS);
       openingText(t, accent);
     } else chapterCard(t, scene);
     if (f < 18) {
@@ -329,6 +329,8 @@ function stopTitle() {
   const state = titlePreview;
   titlePreview = null;
   cancelAnimationFrame(state.raf);
+  releaseMedia(state.audio);
+  releaseMedia(state.show);
   if (!state.demo) {
     video.volume = state.volume;
     if (video.paused) $('play').textContent = '▶ 播放';
@@ -352,13 +354,16 @@ function previewTitle(scene, demo = false) {
   const lead = scene.lead;
   const page = track().pages[pg];
   const start = demo ? 0 : page.start - lead.n / FPS;
-  const wait = demo ? lead.n / FPS : Math.max(0, -start);
+  const custom = lead.intro && ending.cues.intro ? lead.intro : 0;
+  const music = custom ? [{ key: 'intro', n: custom, offset: 0 }] : [];
+  const wait = demo ? lead.n / FPS : Math.max(custom / FPS, -start);
   const state = { demo, clock: performance.now(), volume: video.volume, paused: 0, playing: false };
+  state.show = showPreviewElement(lead);
   titlePreview = state;
   layer.hidden = false;
   if (!demo) {
     video.pause();
-    video.currentTime = Math.max(0, start);
+    video.currentTime = Math.max(0, start + custom / FPS);
     video.volume = 0;
     $('play').textContent = 'Ⅱ 暂停';
   } else $('tryTitle').textContent = '■ 停止';
@@ -376,18 +381,20 @@ function previewTitle(scene, demo = false) {
     }
     if (state.playing) {
       t = video.currentTime - start;
-      const ramp = Math.min(0.6, (page.end - Math.max(0, start)) / 3);
+      const ramp = Math.min(lead.n > custom ? 0.6 : 0.07, (page.end - (start + wait)) / 3);
       video.volume = state.volume * Math.min(1, Math.max(0, (t - wait) / ramp));
     }
+    const paused = state.playing ? video.paused : !!state.paused;
+    previewMusic(state, music, t, paused);
     const frame = Math.max(0, Math.floor(t * FPS));
     const blend = demo ? 15 : Math.min(15, Math.floor(clipFrames(page.start, page.end) / 3));
     if (frame >= lead.n + blend) {
       stopTitle();
       return;
     }
-    if (frame !== last) {
+    if (frame !== last || state.show) {
       last = frame;
-      paintTitle(ctx, scene, Math.min(frame, lead.n - 1));
+      showPreviewFrame(ctx, state, scene, Math.min(frame, lead.n - 1), paused);
       layer.style.opacity = String(1 - easeTitle((frame - lead.n + 1) / blend));
     }
     state.raf = requestAnimationFrame(tick);
@@ -400,7 +407,7 @@ $('tryTitle').onclick = () => {
   video.pause();
   if (stop) return;
   const r = titleRank();
-  previewTitle(titleScene(leadFor(r, null, look)), true);
+  previewTitle(titleScene(attachShow(leadFor(r, null, look), false)), true);
 };
 $('titles').onclick = () => {
   if (endingPreview) {

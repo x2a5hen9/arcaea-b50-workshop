@@ -12,7 +12,11 @@ function previewButton() {
   btn.hidden =
     !playingAll &&
     (clips[0]?.r !== rank ||
-      (clips.at(-1)?.r === rank && !look.intro && !look.chapters && !ending.enabled));
+      (clips.at(-1)?.r === rank &&
+        !look.intro &&
+        !look.chapters &&
+        !ending.enabled &&
+        !track().show));
   btn.textContent = playingAll ? '■ 停止连播' : '▶ 从这里连播';
 }
 function cancelPreview() {
@@ -93,7 +97,14 @@ function nextPreviewPage() {
   return -1;
 }
 function playSequenceClip(clip, prev = null) {
-  const lead = leadFor(clip.r, prev, look);
+  const lead = attachShow(leadFor(clip.r, prev, look));
+  if (lead.show && !showFiles.has(tracks[clip.r - 1])) {
+    cancelPreview();
+    video.pause();
+    go(clip.r, clip.j);
+    openCue('show');
+    return;
+  }
   const scene = lead.n ? titleScene(lead, prev != null ? copySheet(C) : null) : null;
   if (rank !== clip.r || pg !== clip.j) go(clip.r, clip.j);
   pendingTitle = scene;
@@ -241,6 +252,7 @@ $('play').onclick = async () => {
 $('mute').onclick = () => {
   video.muted = !video.muted;
   if (endingPreview?.audio) endingPreview.audio.muted = video.muted;
+  if (titlePreview?.audio) titlePreview.audio.muted = video.muted;
   $('mute').textContent = video.muted ? '取消静音' : '静音';
 };
 $('seek').oninput = () => {

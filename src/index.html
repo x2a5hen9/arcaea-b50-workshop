@@ -227,6 +227,7 @@
                 </select></label
               >
             </div>
+            <button id="showCue" class="plain slim">＋ 曲前演出</button>
             <button id="fit" class="slim" title="按已匹配的视频调整画幅" disabled>
               自动适配全部画幅
             </button>
@@ -255,6 +256,7 @@
             aria-label="片头标题"
             hidden
           />
+          <button id="introCue" class="plain slim" hidden>＋ 片头音乐</button>
           <div class="row" id="artRow" hidden>
             <button
               class="slim"
@@ -285,6 +287,7 @@
               <label><input type="checkbox" id="replayOn" />分表回溯</label>
               <button id="manageReplay" class="slim plain">添加旧表</button>
             </div>
+            <button id="replayCue" class="plain slim" hidden>＋ 回溯音乐</button>
             <div class="editorSwitch" id="endingTabs" role="group" aria-label="片尾内容">
               <button data-section="sources">素材来源</button>
               <button data-section="thanks">鸣谢</button>
@@ -357,6 +360,35 @@
         <div class="sub" id="status" role="status"></div>
       </aside>
     </main>
+    <dialog id="cueDialog" aria-labelledby="cueTitle">
+      <form method="dialog" class="row">
+        <h2 id="cueTitle"></h2>
+        <span class="sp"></span><button aria-label="关闭" class="plain slim">✕</button>
+      </form>
+      <div class="row cueSource">
+        <button id="cuePick" class="slim">选择文件</button><span id="cueName"></span>
+      </div>
+      <input id="cueFile" type="file" hidden />
+      <video controls playsinline id="cueVideo" hidden></video>
+      <audio controls id="cueAudio" hidden></audio>
+      <div class="cueFields">
+        <label
+          >起点（秒）<input type="number" min="0" step="0.01" id="cueIn" placeholder="0"
+        /></label>
+        <label
+          >终点（秒）<input type="number" min="0" step="0.01" id="cueOut" placeholder="自动"
+        /></label>
+        <button id="cueMarkIn" class="slim">设为起点</button
+        ><button id="cueMarkOut" class="slim">设为终点</button>
+        <label>淡入（秒）<input type="number" min="0" step="0.1" id="cueRise" /></label>
+        <label>淡出（秒）<input type="number" min="0" step="0.1" id="cueFall" /></label>
+      </div>
+      <p id="cueInfo" role="status"></p>
+      <div class="row">
+        <button class="plain slim" id="cueRemove">移除</button><span class="sp"></span>
+        <button id="cueTest">试听</button><button class="main" id="cueApply">应用</button>
+      </div>
+    </dialog>
     <dialog id="autoDialog" aria-labelledby="cutTitle">
       <form method="dialog">
         <div class="row">
@@ -577,7 +609,7 @@
     <dialog id="swapBoard" aria-labelledby="swapTitle">
       <form method="dialog">
         <h2 id="swapTitle">更换分表</h2>
-        <p>同曲同难度可沿用选段、点评、星级和曲绘。</p>
+        <p>同曲同难度可沿用选段、点评、星级、曲绘和演出。</p>
         <p>成绩和日期按新表。未匹配内容、回溯和片尾会清空。</p>
         <div class="row">
           <button value="cancel" autofocus>取消</button>
@@ -614,7 +646,9 @@
         </p>
         <p>「外观」可开启片头、章节转场和片尾。每十首一章，跳过空章。</p>
         <p>首页多选分表即可回溯，点曲绘从该表预览。</p>
-        <p>片尾自动分页。可选本地音乐，重开工程需重选。</p>
+        <p>
+          「本曲设置」可选曲前演出，声音沿用谱面视频。片头、回溯和片尾音乐在「外观」里设置。重开工程需重选文件。
+        </p>
         <p>外观文件可复用配色、图片、署名、PTT 和片头设置。</p>
       </details>
       <details>
@@ -672,6 +706,7 @@
     <script src="turn.js"></script>
     <script src="dates.js"></script>
     <script src="history.js"></script>
+    <script src="cues.js"></script>
     <script src="editor.js"></script>
     <script src="pagination.js"></script>
     <script src="audio.js"></script>

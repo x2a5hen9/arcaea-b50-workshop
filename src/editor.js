@@ -68,6 +68,7 @@ for (const [status, label] of Object.entries(progressLabels)) {
 function sync() {
   syncArt();
   const t = track();
+  syncShowCue();
   $('pages').hidden = t.pages.length === 1;
   $('slot').textContent = 'B' + rank;
   $('page').textContent = pg + 1 + ' / ' + t.pages.length;

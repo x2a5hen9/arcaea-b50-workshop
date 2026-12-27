@@ -45,6 +45,7 @@ function reusableSongs(previous, next) {
     const from = old.get(key);
     if (!row || !from) continue;
     if (
+      from.show ||
       from.cover ||
       from.rating ||
       from.pages.length > 1 ||
@@ -80,6 +81,10 @@ async function startBoard(im, history = []) {
       for (const [from, to] of pairs) {
         to.pages = from.pages.map((p) => ({ ...p }));
         to.rating = from.rating;
+        if (from.show) {
+          to.show = { ...from.show };
+          if (showFiles.has(from)) showFiles.set(to, showFiles.get(from));
+        }
         if (from.cover && jackets.has(from)) {
           to.cover = from.cover;
           jackets.set(to, jackets.get(from));
@@ -239,6 +244,8 @@ async function openProject(data, recovering = false, revision = ++importRevision
         throw Error('B' + (i + 1) + ' · ' + error.message);
       }
     }
+    if (!legacy && a.show) item.show = readCue(a.show, true);
+    if (legacy && showFiles.has(tracks[i])) showFiles.set(item, showFiles.get(tracks[i]));
     if (legacy && jackets.has(tracks[i])) jackets.set(item, jackets.get(tracks[i]));
     if (Number.isInteger(a.rating) && a.rating >= 0 && a.rating <= 5) item.rating = a.rating;
     if (['16:9', '4:3'].includes(a.ratio)) item.ratio = a.ratio;

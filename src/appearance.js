@@ -105,7 +105,7 @@ function syncLook() {
   $('introOn').checked = look.intro;
   $('chaptersOn').checked = look.chapters;
   $('introText').value = look.title;
-  $('introText').hidden = !look.intro;
+  $('introText').hidden = $('introCue').hidden = !look.intro;
   $('tryTitle').disabled = !look.intro && !look.chapters;
   const idx = look.palette;
   $('lookName').textContent = $('theme').options[idx + 1].textContent;

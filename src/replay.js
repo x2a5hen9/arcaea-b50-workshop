@@ -319,12 +319,9 @@ $('playReplay').onclick = () => {
   previewEnding(true, onlyReplayPlan());
 };
 $('exportReplay').onclick = () => {
-  if (ending.audio && !endingFile) {
-    $('replayDialog').close();
-    chooseEndingAudio();
-    return;
-  }
   $('replayDialog').close();
   const plan = onlyReplayPlan();
+  const missing = missingMusic([], plan);
+  if (missing) return openCue(missing);
   makeMP4([], plan.n, plan, 'B50-分表回溯.mp4');
 };

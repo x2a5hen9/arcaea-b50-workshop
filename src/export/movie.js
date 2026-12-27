@@ -50,7 +50,8 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
           for (let i = 0; i < length; i++) pcm[i] *= x.gain;
         }
         if (x.musicEnd) {
-          for (let i = 0; i < length; i++) pcm[i] *= endingGain(from + i / SR, x.musicEnd);
+          for (let i = 0; i < length; i++)
+            pcm[i] *= musicGain(x.cue, (k * 800 + i) / SR, x.musicEnd);
         }
         if (fadeIn) {
           const ramp = extra ? Math.min(28800, Math.floor((frames * 800 - head) / 3)) : edge;
@@ -69,13 +70,46 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
     await source?.return();
   }
 }
+async function checkShow(M, row) {
+  const file = showFiles.get(row);
+  if (!file) throw Error('请重新选择曲前演出');
+  const input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(file) });
+  try {
+    const v = await input.getPrimaryVideoTrack();
+    if (!v || !(await v.canDecode())) throw Error('演出视频无法解码');
+    const duration = await v.computeDuration();
+    if (row.show.end > duration + 0.03) throw Error('演出选段超过视频时长');
+    return { file, duration, start: row.show.start };
+  } finally {
+    input.dispose();
+  }
+}
+async function* showSamples(M, frames, { file, duration, start }) {
+  const input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(file) });
+  try {
+    const sink = new M.VideoSampleSink(await input.getPrimaryVideoTrack());
+    const times = Array.from({ length: frames }, (_, i) =>
+      Math.min(duration - 0.0001, start + i / FPS),
+    );
+    for await (const sample of sink.samplesAtTimestamps(times)) {
+      if (!sample) throw Error('演出选段缺少画面');
+      try {
+        yield sample;
+      } finally {
+        sample.close();
+      }
+    }
+  } finally {
+    input.dispose();
+  }
+}
 async function makeMP4(list, total, tail, name) {
   const M = Mediabunny;
   let writer = null,
     outputFile = null,
     active = null,
     input = null,
-    tailInput = null,
+    extraInputs = new Set(),
     step = '开始导出',
     disk = null;
   const job = $('job'),
@@ -110,7 +144,8 @@ async function makeMP4(list, total, tail, name) {
       !(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 }))
     )
       throw Error('本机浏览器缺少 H.264 或 AAC 编码器。');
-    const checked = new Map();
+    const checked = new Map(),
+      shows = new Map();
     for (const x of list) {
       checkStop();
       active = x;
@@ -127,21 +162,46 @@ async function makeMP4(list, total, tail, name) {
         input = null;
       }
       if (x.p.end > checked.get(x.file) + 0.03) throw Error('终点超过原视频长度，请缩短选段。');
+      if (x.lead?.show) {
+        step = '检查曲前演出';
+        shows.set(x.r, await checkShow(M, tracks[x.r - 1]));
+      }
     }
     checkStop();
     active = null;
-    let tailAudio = null,
-      tailDuration = 0;
-    if (tail && endingFile) {
-      step = '检查片尾音乐';
+    const music = new Map();
+    const parts = musicParts(tail);
+    const customIntro = list[0]?.lead?.intro && ending.cues.intro ? list[0].lead.intro : 0;
+    const cues = customIntro ? [{ key: 'intro', n: customIntro }, ...parts] : parts;
+    for (const { key, n } of cues) {
+      const cue = ending.cues[key];
+      if (!cue) continue;
+      step = '检查' + cueLabels[key];
       info.textContent = step + '…';
-      tailInput = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(endingFile) });
-      tailAudio = await tailInput.getPrimaryAudioTrack();
-      if (!tailAudio || !(await tailAudio.canDecode()))
-        throw Error('无法读取片尾音乐，请换一个文件。');
-      tailDuration = Math.min(tail.n / FPS, await tailAudio.computeDuration());
-      if (!(tailDuration > 0)) throw Error('片尾音乐时长无效。');
+      if (!musicFiles[key]) throw Error('请重新选择' + cueLabels[key]);
+      const src = new M.Input({
+        formats: M.ALL_FORMATS,
+        source: new M.BlobSource(musicFiles[key]),
+      });
+      extraInputs.add(src);
+      const audio = await src.getPrimaryAudioTrack();
+      if (!audio || !(await audio.canDecode())) throw Error('无法读取' + cueLabels[key]);
+      const duration = await audio.computeDuration();
+      const end = musicDuration(cue, n / FPS, duration);
+      if (!(end > 0) || cue.end > duration + 0.05)
+        throw Error(cueLabels[key] + '选段超出文件时长。');
+      music.set(key, { audio, cue, end });
       checkStop();
+    }
+    function musicStream(key, n) {
+      const m = music.get(key);
+      return soundBlocks(
+        M,
+        m?.audio,
+        { p: { start: m?.cue.start || 0 }, n, cue: m?.cue, musicEnd: m?.end },
+        false,
+        false,
+      );
     }
     step = '创建文件';
     if (disk) writer = await disk.createWritable();
@@ -207,7 +267,9 @@ async function makeMP4(list, total, tail, name) {
         x.gain = songGain(x.file);
         step = '合成视频';
       }
-      const audio = soundBlocks(M, a, x, true, true);
+      const introAudio = frames === 0 ? customIntro : 0;
+      const soundRun = introAudio ? { ...x, lead: { n: x.lead.n - introAudio } } : x;
+      const audio = soundBlocks(M, a, soundRun, true, true);
       const y = 560 - x.h / 2;
       let nextStep = 0,
         plate,
@@ -221,11 +283,41 @@ async function makeMP4(list, total, tail, name) {
       try {
         if (lead) {
           const scene = titleScene(x.lead, frames ? copySheet(screen) : null);
-          for (let i = 0; i < lead; i++) {
+          if (introAudio) {
+            const intro = musicStream('intro', introAudio);
+            try {
+              for (let i = 0; i < introAudio; i++) {
+                checkStop();
+                paintTitle(ctx, scene, i);
+                await emitFrame(intro, i, '片头', i === 0);
+              }
+            } finally {
+              await intro.return();
+            }
+          }
+          for (let i = introAudio; i < lead - (x.lead.show || 0); i++) {
             checkStop();
             desc = i < x.lead.intro ? '片头' : '章节 ' + chapterNames[chapterOf(x.r)];
             paintTitle(ctx, scene, i);
             await emitFrame(audio, runFrame++, desc, i === 0 || i === x.lead.intro);
+          }
+          if (x.lead.show) {
+            const before = copySheet(screen);
+            const fade = showFade(x.lead.show);
+            let i = 0;
+            for await (const sample of showSamples(M, x.lead.show, shows.get(x.r))) {
+              checkStop();
+              drawShow(ctx, sample);
+              if (i < fade) {
+                ctx.save();
+                ctx.globalAlpha = 1 - easeTitle((i + 1) / fade);
+                ctx.drawImage(before, 0, 0);
+                ctx.restore();
+              }
+              await emitFrame(audio, runFrame++, 'B' + x.r + ' · 曲前演出', i === 0);
+              i++;
+            }
+            if (i !== x.lead.show) throw Error('演出视频帧数不足');
           }
           outgoing = copySheet(screen);
         }
@@ -302,24 +394,20 @@ async function makeMP4(list, total, tail, name) {
     if (tail) {
       step = '合成片尾';
       const scene = endingScene(tail, copySheet(screen));
-      const audio = soundBlocks(
-        M,
-        tailAudio,
-        { p: { start: 0 }, n: tail.n, musicEnd: tailDuration },
-        false,
-        false,
-      );
-      try {
-        for (let f = 0; f < tail.n; f++) {
-          checkStop();
-          paintEnding(ctx, scene, f);
-          await emitFrame(audio, f, '片尾', f === 0);
+      for (const { key, offset, n } of parts) {
+        const audio = musicStream(key, n);
+        try {
+          for (let i = 0; i < n; i++) {
+            checkStop();
+            paintEnding(ctx, scene, offset + i);
+            await emitFrame(audio, i, key === 'replay' ? '回溯' : '片尾', i === 0);
+          }
+        } finally {
+          await audio.return();
         }
-      } finally {
-        await audio.return();
       }
     }
-    checkStop();
+    if (frames !== total) throw Error('导出帧数与时间轴不符，请检查选段。');
     step = '保存文件';
     info.textContent = '正在写入文件…';
     progress.value = total;
@@ -363,7 +451,7 @@ async function makeMP4(list, total, tail, name) {
     $('expNote').hidden = false;
     $('expNote').textContent = '也可查看「帮助 → 备用合成器」。';
   } finally {
-    tailInput?.dispose();
+    for (const extra of extraInputs) extra.dispose();
     input?.dispose();
     $('cancel').disabled = false;
     busy = false;
