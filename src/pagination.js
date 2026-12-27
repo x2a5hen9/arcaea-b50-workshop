@@ -101,6 +101,7 @@ $('autoPages').onclick = () => {
     msg(e.message);
     return;
   }
+  recordEdit('自动分页');
   pageSplits.set(row, { original, pages, saved: pages.map((p) => ({ ...p })) });
   row.pages.splice(pg, 1, ...pages);
   markDirty();
@@ -112,6 +113,7 @@ $('undoPages').onclick = () => {
   const row = track(),
     last = pageSplits.get(row);
   const index = row.pages.indexOf(last.pages[0]);
+  recordEdit('合并页面', index);
   row.pages.splice(index, last.pages.length, last.original);
   pageSplits.delete(row);
   markDirty();

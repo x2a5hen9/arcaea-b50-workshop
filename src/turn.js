@@ -118,6 +118,7 @@ function beginTurn(target, automatic = false) {
     video.currentTime = to.start;
     turn.waiting = true;
   }
+  if (!automatic && Number.isFinite(to.start)) followTime(to.start);
   sync();
   function repaint() {
     if (previewTurn !== turn) return;

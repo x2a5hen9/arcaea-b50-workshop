@@ -1,4 +1,5 @@
 'use strict';
+let looping = false;
 let stopAt = null,
   playingAll = false,
   waitingForSong = false;
@@ -15,6 +16,8 @@ function previewButton() {
   btn.textContent = playingAll ? '■ 停止连播' : '▶ 从本曲连播';
 }
 function cancelPreview() {
+  looping = false;
+  $('loopPage').setAttribute('aria-pressed', 'false');
   stopEnding();
   stopTitle();
   stopAt = null;
@@ -46,6 +49,8 @@ function trimStatus() {
   const ok = x.start != null && x.end != null && !invalid && !tooLong;
   $('markIn').disabled = $('markOut').disabled = video.hidden || video.readyState < 1;
   $('audition').disabled = $('markIn').disabled || !ok;
+  $('loopPage').hidden = $('audition').disabled || clipFrames(x.start, x.end) < 6;
+  reviewHint(x);
   previewButton();
   $('audition').textContent = nextPreviewPage() >= 0 ? '▶ 本曲连播' : '▶ 试看';
   $('span').textContent = invalid
@@ -65,6 +70,8 @@ for (const [id, key] of [
   const input = $('clip' + id);
   input.oninput = () => {
     const page = track().pages[pg];
+    const value = input.value === '' || input.valueAsNumber < 0 ? undefined : input.valueAsNumber;
+    if (page[key] !== value) recordEdit('选段', pg, 'pages', input.id);
     if (input.value === '' || input.valueAsNumber < 0) delete page[key];
     else page[key] = input.valueAsNumber;
     markDirty();
@@ -121,6 +128,10 @@ $('previewAll').onclick = () => {
   playSequenceClip(clips[0]);
 };
 function advancePreview() {
+  if (looping) {
+    video.currentTime = track().pages[pg].start;
+    return true;
+  }
   const clip = playingAll && previewClips().find((x) => x.r < rank || x.j > pg);
   if (clip && clip.r !== rank) {
     playSequenceClip(clip, rank);
@@ -154,6 +165,15 @@ function advancePreview() {
   beginTurn(next, true);
   return true;
 }
+$('loopPage').onclick = () => {
+  const start = !looping;
+  cancelPreview();
+  video.pause();
+  if (!start) return;
+  looping = true;
+  $('loopPage').setAttribute('aria-pressed', 'true');
+  startClip();
+};
 $('audition').onclick = () => {
   cancelPreview();
   startClip();
@@ -205,6 +225,7 @@ function updatePlayer() {
   seek.value = time;
   seek.disabled = !duration;
   $('play').disabled = !duration;
+  if (!video.paused) followTime(time);
   updateTimeline(duration, time);
 }
 $('play').onclick = async () => {
@@ -225,6 +246,7 @@ $('mute').onclick = () => {
 $('seek').oninput = () => {
   cancelPreview();
   video.currentTime = Number($('seek').value);
+  if (zoom > 1) setView(video.currentTime - viewSpan() / 2);
   updatePlayer();
 };
 video.ontimeupdate = updatePlayer;
@@ -437,6 +459,7 @@ window.addEventListener('keydown', (e) => {
     video.pause();
     const step = (key === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / FPS);
     video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + step));
+    followTime(video.currentTime);
     updatePlayer();
     return;
   }

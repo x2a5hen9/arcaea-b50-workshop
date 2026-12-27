@@ -90,7 +90,8 @@
             </div>
             <output id="trimTip" hidden></output>
           </div>
-          <span id="length">00:00</span> <button class="plain slim" id="mute">静音</button>
+          <button class="plain slim" id="resetZoom" title="还原整曲波形" hidden></button
+          ><span id="length">00:00</span> <button class="plain slim" id="mute">静音</button>
         </div>
         <div class="row strip">
           <span id="movieInfo" class="sub"></span>
@@ -129,7 +130,16 @@
           <hr />
           <div class="row">
             <h2><b>2</b>截取片段</h2>
-            <span class="sp"></span><button class="slim" id="audition" disabled>▶ 试看</button>
+            <span class="sp"></span
+            ><button
+              class="plain slim"
+              id="loopPage"
+              aria-pressed="false"
+              title="循环当前页"
+              hidden
+            >
+              ↻ 循环</button
+            ><button class="slim" id="audition" disabled>▶ 试看</button>
           </div>
           <div class="bounds">
             <button class="slim" id="markIn" title="I" disabled>设为起点</button
@@ -513,6 +523,19 @@
         <button id="more" class="plain">使用备用合成器 →</button>
       </details>
     </dialog>
+    <dialog id="swapBoard" aria-labelledby="swapTitle">
+      <form method="dialog">
+        <h2 id="swapTitle">更换分表</h2>
+        <p>同曲同难度可沿用选段、点评、星级和曲绘。</p>
+        <p>成绩和日期按新表。未匹配内容、回溯和片尾会清空。</p>
+        <div class="row">
+          <button value="cancel" autofocus>取消</button>
+          <span class="sp"></span>
+          <button value="fresh">从头开始</button>
+          <button class="main" value="reuse" id="inheritBoard">沿用</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="help">
       <form method="dialog" class="row">
         <h2>帮助</h2>
@@ -529,10 +552,8 @@
       <details>
         <summary>选段与翻页</summary>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
-        <p>
-          在播放条下方拖出选段，连续页的分界点一起移动，按住 Alt
-          可单独拖动。「在此分页」按播放位置拆成两页，原点评留在前页。
-        </p>
+        <p>滚轮缩放波形，Shift + 滚轮平移。拖选段中间可整段移动，按住 Alt 可单独调整当前页。</p>
+        <p>「在此分页」按播放位置拆成两页，原点评留在前页。Ctrl + Z 撤销，Ctrl + Y 重做。</p>
         <p>加页自动接上页终点。首尾相接只翻点评，否则谱面一起翻。连播会跳过未选段或缺视频的页。</p>
       </details>
       <details>
@@ -599,6 +620,7 @@
     <script src="stage.js"></script>
     <script src="turn.js"></script>
     <script src="dates.js"></script>
+    <script src="history.js"></script>
     <script src="editor.js"></script>
     <script src="pagination.js"></script>
     <script src="audio.js"></script>

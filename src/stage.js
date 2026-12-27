@@ -467,15 +467,33 @@ function draw(r = rank, j = pg, live = true) {
   if (live) {
     previewFold();
     over = n > 11;
-    $('hint').className = over ? 'warn' : '';
-    $('hint').textContent = over
-      ? '超出 ' + (n - 11) + ' 行'
-      : (row.pages[j].text ? n : 0) + ' / 11 行　·　**高亮**';
+    reviewHint(row.pages[j], n);
     $('autoPages').hidden = !over;
     $('one').disabled = over;
     $('geom').textContent = '谱面窗口 1120 × ' + height + '　中心 (620, 560)';
   }
   return n;
+}
+function reviewHint(page, n = layoutNote(page).lines.length) {
+  const hint = $('hint');
+  const fast = positioned(page) && n <= 11 && page.text.trim() ? readingSeconds(page) : 0;
+  const short = fast > 0 && fast > page.end - page.start + 0.5;
+  const label =
+    n > 11
+      ? '超出 ' + (n - 11) + ' 行'
+      : (page.text ? n : 0) + ' / 11 行　·　' + (short ? '偏快，建议 ' + fast + ' 秒' : '**高亮**');
+  if (hint.textContent !== label) hint.textContent = label;
+  hint.className = n > 11 ? 'warn' : short ? 'quick' : '';
+}
+const readingCache = new WeakMap();
+function readingSeconds(page) {
+  const cached = readingCache.get(page);
+  if (cached?.text === page.text) return cached.seconds;
+  const compact = page.text.replace(/\*\*|\s/g, '');
+  const units = compact.replace(/[\x00-\x7f]{2}/g, 'a').length;
+  const seconds = Math.ceil(units / 8);
+  readingCache.set(page, { text: page.text, seconds });
+  return seconds;
 }
 function render(r, p) {
   const preview = g;

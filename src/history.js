@@ -1,0 +1,86 @@
+'use strict';
+// Undo only song edits. Keep video objects, jackets and board data outside the stack.
+const undoStack = [],
+  redoStack = [];
+function clearSongHistory() {
+  undoStack.length = redoStack.length = 0;
+}
+function historyValue(row, field, index) {
+  if (field === 'rating') return row.rating;
+  if (field === 'text') return row.pages[index].text;
+  return row.pages.map((p) => ({ ...p }));
+}
+function recordEdit(label, to = pg, field = 'pages', input = '') {
+  const last = undoStack.at(-1),
+    now = performance.now();
+  const merge =
+    input &&
+    last?.input === input &&
+    last.rank === rank &&
+    last.pg === pg &&
+    !redoStack.length &&
+    now - last.when < 900;
+  if (merge) last.when = now;
+  else {
+    undoStack.push({
+      label,
+      field,
+      rank,
+      pg,
+      to,
+      value: historyValue(track(), field, pg),
+      input,
+      when: now,
+    });
+    if (undoStack.length > 80) undoStack.shift();
+  }
+  redoStack.length = 0;
+}
+function stepHistory(redo) {
+  const [src, dst] = redo ? [redoStack, undoStack] : [undoStack, redoStack];
+  const edit = src.pop();
+  if (!edit) return;
+  const row = tracks[edit.rank - 1];
+  const previous = historyValue(row, edit.field, edit.to);
+  dst.push({ ...edit, value: previous, pg: edit.to, to: edit.pg, input: '' });
+  if (edit.field === 'rating') row.rating = edit.value;
+  else if (edit.field === 'text') row.pages[edit.pg].text = edit.value;
+  else {
+    row.pages = edit.value;
+    pageSplits.delete(row);
+    deletedPages.delete(row);
+  }
+  switchEditor(false);
+  const samePage = edit.rank === rank && edit.pg === pg;
+  const keepPosition = samePage && edit.field !== 'pages';
+  if (keepPosition) sync();
+  else go(edit.rank, Math.min(edit.pg, row.pages.length - 1));
+  markDirty();
+  const start = track().pages[pg].start;
+  if (!keepPosition && edit.field === 'pages' && video.readyState >= 1 && Number.isFinite(start)) {
+    video.currentTime = Math.min(video.duration, start);
+    followTime(video.currentTime);
+    updatePlayer();
+  }
+  msg((redo ? '已重做' : '已撤销') + edit.label + ' · B' + rank);
+}
+window.addEventListener('keydown', (e) => {
+  if (
+    !(e.ctrlKey || e.metaKey) ||
+    e.altKey ||
+    e.isComposing ||
+    e.defaultPrevented ||
+    busy ||
+    document.body.classList.contains('home') ||
+    !$('lookPanel').hidden ||
+    document.querySelector('dialog[open]') ||
+    e.target.isContentEditable ||
+    e.target.closest?.('input:not(#seek,#clipIn,#clipOut),textarea:not(#review),select')
+  )
+    return;
+  const key = e.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  e.preventDefault();
+  if (trimDrag) return cancelDrag();
+  stepHistory(key === 'y' || e.shiftKey);
+});

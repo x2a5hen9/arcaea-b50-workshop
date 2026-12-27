@@ -30,12 +30,66 @@ async function importBoard(file) {
   if (revision !== importRevision || busy) return;
   return startBoard(im);
 }
+function reusableSongs(previous, next) {
+  function unique(rows) {
+    const map = new Map();
+    for (const row of rows) {
+      const key = chartKey(row.meta);
+      if (key) map.set(key, map.has(key) ? null : row);
+    }
+    return map;
+  }
+  const old = unique(previous),
+    pairs = [];
+  for (const [key, row] of unique(next)) {
+    const from = old.get(key);
+    if (!row || !from) continue;
+    if (
+      from.cover ||
+      from.rating ||
+      from.pages.length > 1 ||
+      from.pages.some((p) => p.text || p.start != null || p.end != null)
+    )
+      pairs.push([from, row]);
+  }
+  return pairs;
+}
+function chooseReuse(count) {
+  const dialog = $('swapBoard');
+  $('inheritBoard').textContent = '沿用 ' + count + ' 首';
+  dialog.returnValue = 'cancel';
+  dialog.showModal();
+  return new Promise((resolve) =>
+    dialog.addEventListener('close', () => resolve(dialog.returnValue), { once: true }),
+  );
+}
 async function startBoard(im, history = []) {
   const { width: w, height: h } = im;
   const format = boardFormat(w, h);
-  if ((dirty || atlas) && !confirm('换表会清空逐曲内容、回溯和片尾，保留全片外观。继续吗？'))
-    return;
   const a = createAtlas(im, format);
+  const next = recognize(a, localTitles()).map((meta) => ({ ...clean(), meta, autoDate: true }));
+  const pairs = atlas ? reusableSongs(tracks, next) : [];
+  let reused = 0;
+  if (pairs.length) {
+    const revision = importRevision,
+      previous = tracks;
+    const choice = await chooseReuse(pairs.length);
+    if (revision !== importRevision || tracks !== previous || !['reuse', 'fresh'].includes(choice))
+      return;
+    if (choice === 'reuse') {
+      for (const [from, to] of pairs) {
+        to.pages = from.pages.map((p) => ({ ...p }));
+        to.rating = from.rating;
+        if (from.cover && jackets.has(from)) {
+          to.cover = from.cover;
+          jackets.set(to, jackets.get(from));
+        }
+      }
+      reused = pairs.length;
+    }
+  } else if ((dirty || atlas) && !confirm('换表会清空逐曲内容、回溯和片尾，保留全片外观。继续吗？'))
+    return;
+  clearSongHistory();
   studio();
   movies.clear();
   showMovie();
@@ -44,7 +98,7 @@ async function startBoard(im, history = []) {
   replay.items = history;
   replay.enabled = history.length > 0;
   setEnding(readEnding({ enabled: replay.enabled }));
-  tracks = recognize(atlas, localTitles()).map((meta) => ({ ...clean(), meta, autoDate: true }));
+  tracks = next;
   updateDates();
   resetMatches();
   switchEditor(false);
@@ -53,6 +107,7 @@ async function startBoard(im, history = []) {
   $('format').textContent = w + ' × ' + h;
   $('status').textContent = '';
   await restoreFolder();
+  if (reused) msg('已沿用 ' + reused + ' 首');
 }
 async function importBoards(files) {
   if (!files.length || busy) return;
@@ -220,6 +275,7 @@ async function openProject(data, recovering = false, revision = ++importRevision
   }
   if (revision !== importRevision || busy) return;
   if (legacy ? !confirmLegacy(list) : dirty && !confirm('放弃当前未保存的内容并打开工程？')) return;
+  clearSongHistory();
   studio();
   resetDownload();
   if (!legacy) {

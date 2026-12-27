@@ -106,6 +106,8 @@ for (let i = 1; i <= 6; i++) {
   b.textContent = i === 6 ? '清空' : '☆';
   b.title = i === 6 ? '清空' : i + ' 星';
   b.onclick = () => {
+    if (track().rating === i % 6) return;
+    recordEdit('星级', pg, 'rating');
     track().rating = i % 6;
     markDirty();
     sync();
@@ -120,6 +122,8 @@ $('add').onclick = () => {
   const { end } = track().pages[pg];
   const page = { text: '' };
   if (Number.isFinite(end)) page.start = end;
+  if (track().pages.length >= 20) return;
+  recordEdit('加页', pg + 1);
   track().pages.splice(pg + 1, 0, page);
   markDirty();
   go(rank, pg + 1);
@@ -127,6 +131,7 @@ $('add').onclick = () => {
 };
 $('del').onclick = () => {
   if (track().pages[pg].text && !confirm('删除当前页的锐评？')) return;
+  recordEdit('删页', Math.max(0, pg - 1));
   const [page] = track().pages.splice(pg, 1);
   deletedPages.set(track(), { page, index: pg });
   markDirty();
@@ -137,6 +142,7 @@ $('undoDelete').onclick = () => {
     removed = deletedPages.get(row);
   if (!removed || row.pages.length >= 20 || busy) return;
   deletedPages.delete(row);
+  recordEdit('恢复页面', removed.index);
   row.pages.splice(removed.index, 0, removed.page);
   markDirty();
   go(rank, removed.index);
@@ -151,6 +157,7 @@ for (const k of ['ratio', 'date', 'theme'])
     draw();
   };
 $('review').oninput = () => {
+  if (track().pages[pg].text !== $('review').value) recordEdit('点评', pg, 'text', 'review');
   track().pages[pg].text = $('review').value;
   syncPageUndo();
   markDirty();

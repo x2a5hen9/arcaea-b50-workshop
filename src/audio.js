@@ -92,6 +92,7 @@ function hideWave() {
   const entry = audioProfiles.get(waveFile);
   if (entry && !entry.done && !entry.exporting) entry.cancelled = true;
   waveFile = null;
+  resetWaveView();
   $('wave').hidden = true;
   video.volume = 1;
 }
@@ -108,12 +109,17 @@ function drawWave() {
   if (canvas.hidden) return;
   ctx.clearRect(0, 0, width, height);
   // Keep the tallest transient as a faint crest over a denser RMS envelope.
-  const step = (20 * video.duration) / width;
+  const step = (20 * viewSpan()) / width,
+    offset = 20 * viewStart;
   for (let x = 0; x < width; x += 2) {
     let sum = 0,
       peak = 0,
       n = 0;
-    for (let i = Math.floor(x * step); i < Math.ceil((x + 2) * step) && i < levels.length; i++) {
+    for (
+      let i = Math.floor(offset + x * step);
+      i < Math.ceil(offset + (x + 2) * step) && i < levels.length;
+      i++
+    ) {
       peak = Math.max(peak, levels[i]);
       sum += levels[i] * levels[i];
       n++;

@@ -534,10 +534,29 @@ main {
 #trimLane:hover {
   background: #3a3d55;
 }
+#loopPage[aria-pressed='true'] {
+  background: #443667;
+  color: #e5d9ff;
+}
+#hint.quick {
+  color: #f1c38b;
+}
+#length,
+#playerBar #resetZoom {
+  width: 45px;
+  padding-inline: 0;
+  text-align: center;
+}
+#resetZoom {
+  color: #cabbff;
+}
+#trimBand:active {
+  cursor: grabbing;
+}
 #trimBand {
   position: absolute;
   height: 100%;
-  pointer-events: none;
+  cursor: grab;
   background: #83dfcf42;
   border-block: 1px solid #83dfcf;
 }
