@@ -36,10 +36,33 @@ function recordEdit(label, to = pg, field = 'pages', input = '') {
   }
   redoStack.length = 0;
 }
+function batchSnapshot(ranks) {
+  return ranks.map((r) => ({ r, pages: historyValue(tracks[r - 1], 'pages', 0) }));
+}
+function recordBatch(ranks) {
+  undoStack.push({ field: 'batch', value: batchSnapshot(ranks) });
+  if (undoStack.length > 80) undoStack.shift();
+  redoStack.length = 0;
+}
 function stepHistory(redo) {
   const [src, dst] = redo ? [redoStack, undoStack] : [undoStack, redoStack];
   const edit = src.pop();
   if (!edit) return;
+  if (edit.field === 'batch') {
+    dst.push({ field: 'batch', value: batchSnapshot(edit.value.map((item) => item.r)) });
+    cancelPreview();
+    video.pause();
+    for (const { r, pages } of edit.value) {
+      const t = tracks[r - 1];
+      t.pages = pages;
+      pageSplits.delete(t);
+      deletedPages.delete(t);
+    }
+    sync();
+    markDirty();
+    msg((redo ? '已重做' : '已撤销') + '自动选段');
+    return;
+  }
   const row = tracks[edit.rank - 1];
   const previous = historyValue(row, edit.field, edit.to);
   dst.push({ ...edit, value: previous, pg: edit.to, to: edit.pg, input: '' });

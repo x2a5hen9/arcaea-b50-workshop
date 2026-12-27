@@ -9,6 +9,7 @@
     <header>
       <div class="logo"><b>◇ B50</b> 模板工坊</div>
       <span class="sp"></span>
+      <button id="recent" class="plain" hidden>最近工程</button>
       <button id="helpBtn" class="plain">帮助</button>
       <button id="change" class="editOnly plain">换分表</button
       ><button class="editOnly" id="openAgain">打开工程</button>
@@ -102,6 +103,8 @@
         <div class="card" id="songs">
           <div class="row">
             <h2>切换曲目</h2>
+            <button class="plain slim" id="autoCut" hidden>自动选段</button>
+            <button class="plain slim" id="overview" hidden>全片时间轴</button>
             <div class="sp"></div>
             <div id="count" class="row" aria-label="制作进度"></div>
           </div>
@@ -354,6 +357,45 @@
         <div class="sub" id="status" role="status"></div>
       </aside>
     </main>
+    <dialog id="autoDialog" aria-labelledby="cutTitle">
+      <form method="dialog">
+        <div class="row">
+          <h2 id="cutTitle">自动选段</h2>
+          <span class="sp"></span>
+          <label
+            >每首
+            <select id="cutLength">
+              <option>15</option>
+              <option selected>18</option>
+              <option>20</option>
+            </select>
+            秒</label
+          >
+        </div>
+        <p id="cutInfo"></p>
+        <div class="row">
+          <span class="sp"></span><button value="cancel" autofocus>取消</button
+          ><button class="main" id="cutStart" value="apply">开始选段</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="overviewDialog" aria-labelledby="overviewTitle">
+      <form method="dialog" class="row">
+        <h2 id="overviewTitle">全片时间轴</h2>
+        <span class="mint" id="overviewTotal"></span><span class="sp"></span
+        ><button class="plain slim" aria-label="关闭">✕</button>
+      </form>
+      <div id="filmBar"></div>
+      <div id="filmChapters"></div>
+    </dialog>
+    <dialog id="recentDialog" aria-labelledby="recentTitle">
+      <form method="dialog" class="row">
+        <h2 id="recentTitle">最近工程</h2>
+        <span class="sp"></span><button class="plain slim" aria-label="关闭">✕</button>
+      </form>
+      <div id="recentRows"></div>
+      <small id="recentNotice" role="status"></small>
+    </dialog>
     <dialog id="library" aria-labelledby="libTitle">
       <form method="dialog" class="row">
         <h2 id="libTitle">素材库</h2>
@@ -557,6 +599,7 @@
       </details>
       <details>
         <summary>选段与翻页</summary>
+        <p>「自动选段」优先选取声音持续活跃的片段。点「全片时间轴」可跳到对应页。</p>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
         <p>滚轮缩放波形，Shift + 滚轮平移。拖选段中间可整段移动，按住 Alt 可单独调整当前页。</p>
         <p>「在此分页」从播放位置拆成两页，点评留在前页。用 **文字** 高亮重点。</p>
@@ -567,7 +610,7 @@
       <details>
         <summary>工程与外观</summary>
         <p>
-          本机浏览器保留一份草稿。重开工程会尝试连接上次的视频文件夹。旧版逐曲工程需先导入对应分表。
+          「最近工程」可切换或复制草稿。重要工程请另存。重开工程会尝试连接上次的视频文件夹。旧版逐曲工程需先导入对应分表。
         </p>
         <p>「外观」可开启片头、章节转场和片尾。每十首一章，跳过空章。</p>
         <p>首页多选分表即可回溯，点曲绘从该表预览。</p>
@@ -644,11 +687,13 @@
     <script src="replay.js"></script>
     <script src="ending.js"></script>
     <script src="project.js"></script>
+    <script src="shelf.js"></script>
     <script src="draft.js"></script>
     <script src="folder.js"></script>
     <script src="export/images.js"></script>
     <script src="export/movie.js"></script>
     <script src="export/dialog.js"></script>
+    <script src="assembly.js"></script>
     <script src="main.js"></script>
   </body>
 </html>

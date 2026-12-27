@@ -1457,3 +1457,69 @@ dialog details {
   background: #100b2cb8;
   color: #fff;
 }
+
+/* Keep the detailed cut list and the local project list out of the editor. */
+#songs > .row:first-child { gap: 6px; }
+#songs > .row:first-child > button { padding-inline: 7px; color: #cdbaf9; }
+#overviewDialog { width: min(930px, 95vw); max-width: none; }
+#overviewDialog[open] { display: flex; flex-direction: column; }
+#filmBar {
+  display: flex;
+  gap: 4px;
+  margin: 18px 0 8px;
+}
+#filmBar button {
+  border: 0;
+  padding: 0;
+  height: 24px;
+  min-width: min(38px, 9vw);
+  flex-basis: 0;
+  color: #201c33;
+  background: var(--tone);
+  font-size: 12px;
+  border-radius: 3px;
+}
+#filmBar button:hover { filter: brightness(1.13); }
+#filmChapters { overflow: auto; padding: 0 6px 0 0; scrollbar-width: thin; }
+#filmChapters section {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 7px;
+}
+#filmChapters h3 {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .06em;
+  margin: 14px 0 2px;
+  color: var(--tone);
+}
+#filmChapters button {
+  display: grid;
+  padding: 8px 10px;
+  gap: 1px;
+  text-align: left;
+  border-left: 2px solid var(--tone);
+}
+#filmChapters strong { font-size: 14px; font-weight: 550; }
+#filmChapters span, .openRecent span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#filmChapters span { font-size: 12px; color: #c9c9de; }
+#filmChapters small { font-variant-numeric: tabular-nums; color: #acb1cf; }
+#recentDialog { width: min(605px, 94vw); max-width: none; }
+.recentLine { gap: 3px; border-top: 1px solid #38394b; padding: 8px 0; }
+.recentLine:first-child { margin-top: 14px; }
+.recentLine .openRecent { flex: 1; display: grid; text-align: left; padding-left: 5px; gap: 4px; }
+.recentLine .openRecent:disabled { opacity: 1; color: #a2e8db; }
+.recentLine small { color: #acb1cf; }
+#recentNotice { color: #ffcd94; }
+@media (max-width: 790px) {
+  #filmChapters section { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 520px) {
+  #filmChapters section { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .recentLine .openRecent { flex: 1 0 100%; }
+}

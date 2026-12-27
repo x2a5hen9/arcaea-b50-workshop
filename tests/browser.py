@@ -126,7 +126,7 @@ def check_ending(page, video_file):
 def check_range(page):
     # A missing source outside the range must not block a proof export.
     page.click('#export')
-    assert '缺原视频' in page.inner_text('#scope')
+    assert page.inner_text('#scope') == 'B49 缺少视频。'
     page.click('#someClips')
     assert '2 个片段' in page.inner_text('#scope')
     assert not page.is_visible('#cutOnly')

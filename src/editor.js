@@ -16,8 +16,16 @@ function songProgress(r) {
   return note >= 0 ? ['review', note] : ['done', 0];
 }
 const progressLabels = { missing: '缺视频', trim: '待选段', review: '待点评', done: '已完成' };
+function syncOverview() {
+  const hasClips = tracks.some((t) =>
+    t.pages.some((p) => positioned(p) && validClip({ p, n: clipFrames(p.start, p.end) })),
+  );
+  $('overview').hidden = !hasClips && !(ending.enabled && hasReplay());
+}
 function nav() {
   $('fit').disabled = !movies.size;
+  $('autoCut').hidden = !autoCandidates().length;
+  syncOverview();
   const totals = { missing: 0, trim: 0, review: 0, done: 0 };
   for (const el of $('nav').children) {
     const r = Number(el.dataset.r),

@@ -1,5 +1,5 @@
 'use strict';
-// A local copy of the last edit, independent of the downloaded project file.
+// Autosave each project independently of the downloaded backup.
 const draftKey = location.pathname;
 let draftConnection,
   draftTimer,
@@ -17,6 +17,7 @@ const draftDB = new Promise((resolve) => {
 }).catch(() => null);
 
 async function accessDraft(action, data, key = draftKey) {
+  if (key === draftKey) return shelf(action, action === 'put' ? currentDraft : null, data);
   const db = draftConnection || (await draftDB);
   if (!db) throw Error('无法访问本地草稿');
   return new Promise((resolve, reject) => {
@@ -40,12 +41,18 @@ function markDirty() {
   cancelDraftTimer();
   draftTimer = setTimeout(flushDraft, 450);
 }
-async function flushDraft() {
-  if (!draftTimer && !draftRetry) return;
+let savingDraft;
+function flushDraft() {
+  if (!draftTimer && !draftRetry) return savingDraft;
+  savingDraft = writeDraft();
+  return savingDraft;
+}
+async function writeDraft() {
   cancelDraftTimer();
   const revision = draftRevision;
   try {
     await accessDraft('put', projectData());
+    $('recent').hidden = false;
     if (revision === draftRevision) draftWarned = false;
   } catch {
     // Retry on Save or hide, never in a loop or after switching projects.
@@ -60,30 +67,4 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('beforeunload', flushDraft);
 window.addEventListener('pagehide', flushDraft);
-accessDraft('get')
-  .then((data) => {
-    if (!data) return;
-    $('restoreDraft').textContent = '继续上次编辑 · B' + data.rank;
-    $('draftRow').hidden = false;
-  })
-  .catch(() => {
-    /* Warn only if the user attempts to save a draft. */
-  });
-$('restoreDraft').onclick = async () => {
-  try {
-    const revision = ++importRevision;
-    const data = await accessDraft('get');
-    if (document.body.classList.contains('home')) await openProject(data, true, revision);
-  } catch {
-    msg('无法恢复草稿，请打开保存的工程。');
-  }
-};
-$('discardDraft').onclick = async () => {
-  if (!confirm('删除本机草稿？已下载的工程不受影响。')) return;
-  try {
-    await accessDraft('delete');
-    $('draftRow').hidden = true;
-  } catch {
-    msg('无法删除草稿。');
-  }
-};
+refreshShelf().catch(() => {});

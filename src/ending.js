@@ -27,6 +27,7 @@ function setEnding(data = readEnding()) {
 function syncEnding() {
   syncReplay();
   $('endingOn').checked = ending.enabled;
+  syncOverview();
   $('endingPanel').hidden = $('tryEnding').hidden = !ending.enabled;
   $('endingLength').textContent = ending.enabled ? clockText(endingPlan(ending).n / FPS) : '';
   for (const b of $('endingTabs').children)

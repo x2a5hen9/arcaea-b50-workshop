@@ -89,6 +89,7 @@ async function startBoard(im, history = []) {
     }
   } else if ((dirty || atlas) && !confirm('换表会清空逐曲内容、回溯和片尾，保留全片外观。继续吗？'))
     return;
+  switchDraft();
   clearSongHistory();
   studio();
   movies.clear();
@@ -211,7 +212,7 @@ function confirmLegacy(list) {
     );
   return confirm('按 B1 到 B50 的排名导入点评、选段和星级？请确认分表顺序一致。');
 }
-async function openProject(data, recovering = false, revision = ++importRevision) {
+async function openProject(data, recovering = false, revision = ++importRevision, draftId = null) {
   if (revision !== importRevision || busy) return;
   if (data?.format === 'b50-look-v1') throw Error('请在「外观」里套用此文件。');
   if (!data || typeof data !== 'object') throw Error('工程文件无效');
@@ -279,7 +280,13 @@ async function openProject(data, recovering = false, revision = ++importRevision
     a.getContext('2d').drawImage(im, 0, 0);
   }
   if (revision !== importRevision || busy) return;
-  if (legacy ? !confirmLegacy(list) : dirty && !confirm('放弃当前未保存的内容并打开工程？')) return;
+  if (
+    legacy
+      ? !confirmLegacy(list)
+      : dirty && !draftId && !confirm('放弃当前未保存的内容并打开工程？')
+  )
+    return;
+  if (!legacy) switchDraft(draftId);
   clearSongHistory();
   studio();
   resetDownload();
