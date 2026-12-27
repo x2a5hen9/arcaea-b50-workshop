@@ -130,7 +130,7 @@ $('add').onclick = () => {
   $('review').focus();
 };
 $('del').onclick = () => {
-  if (track().pages[pg].text && !confirm('删除当前页的锐评？')) return;
+  if (track().pages[pg].text && !confirm('删除当前页及点评？')) return;
   recordEdit('删页', Math.max(0, pg - 1));
   const [page] = track().pages.splice(pg, 1);
   deletedPages.set(track(), { page, index: pg });

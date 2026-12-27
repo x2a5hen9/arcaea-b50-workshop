@@ -361,7 +361,7 @@ async function makeMP4(list, total, tail, name) {
     $('makeMovie').textContent = '返回编辑';
     $('makeMovie').onclick = () => $('exports').close();
     $('expNote').hidden = false;
-    $('expNote').textContent = '也可在「使用帮助」中查看备用合成方法。';
+    $('expNote').textContent = '也可查看「帮助 → 备用合成器」。';
   } finally {
     tailInput?.dispose();
     input?.dispose();

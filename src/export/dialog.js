@@ -38,7 +38,7 @@ function checkReviews(single, from, to) {
     }
   }
   box.hidden = !links.childElementCount;
-  box.querySelector('summary').textContent = links.childElementCount + ' 页点评未选好片段';
+  box.querySelector('summary').textContent = links.childElementCount + ' 页点评还没选好片段';
 }
 function planUI(mode = 'allClips') {
   const single = mode === 'thisClip',
@@ -81,7 +81,7 @@ function planUI(mode = 'allClips') {
   }
   if (range && !list.length) {
     const r = rank <= from && rank >= to ? rank : from;
-    return prompt('所选曲目还没有片段', '去选段', () =>
+    return prompt('所选曲目还没选段', '去选段', () =>
       jumpTo({ r, j: 0 }, movies.has(r) ? 'seek' : 'pick'),
     );
   }
@@ -98,7 +98,7 @@ function planUI(mode = 'allClips') {
         '选择视频文件夹，按曲名或编号自动匹配。',
       );
     return prompt(
-      positioned(x.p) ? '这段还缺原视频。' : '还没有可导出的片段。',
+      'B' + x.r + ' 缺少视频。',
       '选择 B' + x.r + ' 的视频',
       () => jumpTo(x, 'pick'),
     );
@@ -108,11 +108,11 @@ function planUI(mode = 'allClips') {
     const x = bad || first,
       empty = x.p.start == null && x.p.end == null;
     const label = empty
-      ? '拖动播放条，设好起点和终点。'
+      ? '请先设置起点和终点。'
       : !positioned(x.p)
         ? '请检查片段的起点和终点。'
         : '每段时长应在 0.1 秒到 30 分钟之间。';
-    return prompt(label, '去截取 B' + x.r + ' 的片段', () =>
+    return prompt(label, '为 B' + x.r + ' 选段', () =>
       jumpTo(x, x.p.start == null ? 'seek' : 'clipOut'),
     );
   }
@@ -144,7 +144,7 @@ function planUI(mode = 'allClips') {
     !window.AudioDecoder ||
     typeof Mediabunny === 'undefined'
   )
-    return prompt('浏览器不支持直接导出，请用桌面版 Chrome 或 Edge。', '查看备用合成方法', () =>
+    return prompt('浏览器不支持直接导出，请用桌面版 Chrome 或 Edge。', '查看备用合成器', () =>
       $('more').click(),
     );
   prompt(
@@ -158,7 +158,7 @@ function planUI(mode = 'allClips') {
       (!single &&
       !cut &&
       list.length < tracks.slice(to - 1, from).reduce((n, t) => n + t.pages.length, 0)
-        ? ' · 仅导出已选段'
+        ? ' · 仅导出已选片段'
         : ''),
   );
 }

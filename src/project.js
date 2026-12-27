@@ -182,7 +182,12 @@ pick('load', 'project', async (f) => {
   const revision = ++importRevision;
   const text = await f.text();
   if (revision !== importRevision || busy) return;
-  const data = JSON.parse(text.replace(/^\uFEFF/, ''));
+  let data;
+  try {
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    throw Error('工程文件无效，请重新选择。');
+  }
   await openProject(data, false, revision);
 });
 function confirmLegacy(list) {
@@ -214,7 +219,7 @@ async function openProject(data, recovering = false, revision = ++importRevision
   if (legacy && !atlas) throw Error('旧版逐曲工程不含成绩图，请先导入对应分表图。');
   const list = legacy ? data.songs : data.tracks;
   if ((!legacy && data.format !== 'b50-overlay-v1') || !Array.isArray(list) || list.length !== 50)
-    throw Error('请选择工坊 JSON 或旧版逐曲工程。');
+    throw Error('请选择工坊工程或旧版逐曲工程。');
   if (!legacy && data.player != null && typeof data.player !== 'string')
     throw Error('工程署名格式有误');
   const fresh = list.map((a, i) => {

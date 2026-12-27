@@ -66,7 +66,7 @@ function pendingCorrection() {
 }
 function keepCorrection() {
   if (!pendingCorrection()) return false;
-  $('libNote').textContent = '请先保存当前校对，再继续操作。';
+  $('libNote').textContent = '请先保存校对。';
   $('applyMeta').focus();
   return true;
 }
@@ -300,7 +300,7 @@ $('undoAI').onclick = () => {
   sync();
   renderLibrary();
   inspect(inspecting);
-  $('libNote').textContent = '已撤销上次 JSON 校对，恢复原匹配。';
+  $('libNote').textContent = '已撤销校对，恢复原匹配。';
 };
 async function correct(changes) {
   forgetCorrection();
@@ -459,8 +459,8 @@ $('aiBtn').onclick = () => {
   if (keepCorrection()) return;
   const ranks = tracks.flatMap((t, i) => (completeInfo(t.meta) ? [] : [i + 1]));
   $('aiSummary').textContent = ranks.length
-    ? '还有 ' + ranks.length + ' 首待校对，提示词只问这些排名。'
-    : '所有字段已填，提示词会检查全部 50 首。';
+    ? '仅核对信息不全的 ' + ranks.length + ' 首。'
+    : '信息已填全，核对全部 50 首。';
   $('promptText').value = makePrompt(ranks.length ? ranks : tracks.map((_, i) => i + 1));
   $('promptText').hidden = true;
   $('aiValue').value = '';
@@ -526,7 +526,7 @@ $('aiApply').onclick = async () => {
           keys.map((k) => labels[k] + ' ' + display(old[k]) + ' → ' + display(m[k])).join('，'),
       );
     }
-    if (!changes.size) throw Error('没有需要更新的字段。');
+    if (!changes.size) throw Error('没有需要更新的内容。');
     $('aiNote').textContent = differences.join('\n');
     reviewed = changes;
     $('aiApply').textContent = '确认更新 ' + changes.size + ' 首';

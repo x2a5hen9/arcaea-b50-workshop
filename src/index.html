@@ -3,7 +3,7 @@
   <meta charset="utf-8" /><meta
     name="viewport"
     content="width=device-width, initial-scale=1"
-  /><title>B50 模板工坊 · 逐曲叠图</title>
+  /><title>B50 模板工坊</title>
   <link rel="stylesheet" href="style.css" />
   <body class="home">
     <header>
@@ -12,7 +12,7 @@
       <button id="helpBtn" class="plain">帮助</button>
       <button id="change" class="editOnly plain">换分表</button
       ><button class="editOnly" id="openAgain">打开工程</button>
-      <button id="save" class="editOnly" title="下载可继续编辑的 JSON 文件">保存工程</button
+      <button id="save" class="editOnly" title="下载工程文件，不含音视频">保存工程</button
       ><button id="export" class="editOnly main">导出</button>
       <input
         type="file"
@@ -26,7 +26,7 @@
       <div class="intro">
         <span class="eyebrow">ARCAEA　 /　 B50</span>
         <h1>制作你的<br />逐曲分析视频</h1>
-        <p>一张做逐曲分析，多张做分表回溯。</p>
+        <p>单张制作视频，多张生成回溯</p>
         <button class="main" id="import">导入分表</button>
         <small>支持拖入 Yurisaki 5 × 10 原图</small>
         <div class="row" id="draftRow" hidden>
@@ -53,7 +53,8 @@
           <strong id="slot">B50</strong><span id="mode">示例</span><span id="format" hidden></span>
           <button class="plain" id="choose">全部曲目 ▾</button>
           <div class="sp"></div>
-          <button class="slim" id="previewAll" hidden>▶ 从本曲连播</button
+          <button class="slim" id="previewAll" title="从本曲第一段播到 B1" hidden>
+            ▶ 从这里连播</button
           ><button class="slim" id="prev">‹ 上一首</button
           ><button class="slim" id="next">下一首 ›</button>
         </div>
@@ -120,7 +121,7 @@
               素材库 · 0/50
             </button>
           </div>
-          <button id="pick">选择本曲视频</button>
+          <button id="pick">选择视频</button>
           <input id="movies" type="file" multiple accept="video/*" hidden /><input
             type="file"
             accept="video/*"
@@ -129,7 +130,7 @@
           />
           <hr />
           <div class="row">
-            <h2><b>2</b>截取片段</h2>
+            <h2><b>2</b>选段</h2>
             <span class="sp"></span
             ><button
               class="plain slim"
@@ -164,7 +165,7 @@
           <small id="span"></small>
           <hr />
           <div class="row">
-            <h2><b>3</b>写点评</h2>
+            <h2><b>3</b>点评</h2>
             <div class="sp"></div>
             <button
               class="slim plain"
@@ -182,7 +183,13 @@
             ><button class="slim plain" id="del">删页</button>
           </div>
           <button id="undoDelete" class="slim plain" hidden>撤销删页</button>
-          <textarea id="review" rows="4" maxlength="1800" placeholder="写下打法或感受…"></textarea>
+          <textarea
+            id="review"
+            rows="4"
+            maxlength="1800"
+            aria-label="点评"
+            placeholder="写下打法或感受，用 **文字** 高亮"
+          ></textarea>
           <div class="row">
             <span id="hint"></span>
             <button id="autoPages" class="slim" title="按文长分配原选段，视频连续播放" hidden>
@@ -217,7 +224,9 @@
                 </select></label
               >
             </div>
-            <button id="fit" class="slim" disabled>自动匹配画幅</button>
+            <button id="fit" class="slim" title="按已匹配的视频调整画幅" disabled>
+              自动适配全部画幅
+            </button>
           </details>
         </div>
         <div id="lookPanel" class="card panel" hidden>
@@ -348,7 +357,7 @@
     <dialog id="library" aria-labelledby="libTitle">
       <form method="dialog" class="row">
         <h2 id="libTitle">素材库</h2>
-        <button type="button" class="slim" id="undoAI" hidden>撤销 JSON 校对</button>
+        <button type="button" class="slim" id="undoAI" hidden>撤销校对</button>
         <span id="libCount" class="mint"></span><span class="sp"></span
         ><button class="plain slim">关闭 ×</button>
       </form>
@@ -358,7 +367,7 @@
         ><input type="file" webkitdirectory multiple id="folder" hidden />
         <button id="addFiles">添加视频</button
         ><button class="plain" id="clearPool">清空列表</button> <span class="sp"></span
-        ><button id="findVideos">找缺的视频</button><button id="aiBtn">AI 补全曲名</button>
+        ><button id="findVideos">找缺的视频</button><button id="aiBtn">AI 识别</button>
       </div>
       <div class="libSplit">
         <div>
@@ -400,7 +409,7 @@
             </div>
             <div class="row">
               <button id="applyMeta" class="slim" disabled>保存校对</button
-              ><small>PTT 为估算，校对不改原图</small>
+              ><small title="校对不会修改分表原图">PTT 为估算值</small>
             </div>
           </form>
           <hr />
@@ -429,7 +438,7 @@
           placeholder="优先找哪位 UP 主？（选填）"
           aria-label="优先查找的 UP 主"
         />
-        <button id="copyVideoPrompt" class="main">复制 AI 找谱提示词</button
+        <button id="copyVideoPrompt" class="main">复制提示词</button
         ><button id="missingList">导出缺失清单</button>
       </div>
       <div id="searchMessage" role="status"></div>
@@ -438,21 +447,21 @@
     </dialog>
     <dialog id="aiDialog" aria-labelledby="aiTitle">
       <form method="dialog" class="row">
-        <h2 id="aiTitle">用自己的 AI 补全</h2>
+        <h2 id="aiTitle">AI 识别</h2>
         <span class="sp"></span><button class="plain slim">关闭 ×</button>
       </form>
       <p id="aiSummary"></p>
       <div class="row">
-        <button id="getGrid">下载去页眉分表</button><button id="promptCopy">复制提示词</button>
+        <button id="getGrid">下载识别图</button><button id="promptCopy">复制提示词</button>
       </div>
       <textarea readonly id="promptText" hidden aria-label="提示词"></textarea>
-      <p>把 AI 返回的 JSON 粘贴到下方。</p>
+      <p>把识别图和提示词发给你的 AI，再粘贴回复。</p>
       <textarea
         id="aiValue"
         spellcheck="false"
         autocomplete="off"
-        placeholder='[{"rank":1,"name":"曲名","difficulty":"FTR"}]'
-        aria-label="AI 返回的 JSON"
+        placeholder="粘贴 AI 回复"
+        aria-label="AI 回复"
       ></textarea>
       <p id="aiNote" role="status"></p>
       <button id="aiApply" class="main">检查内容</button>
@@ -513,14 +522,14 @@
       <button class="out main" id="makeMovie"></button>
       <small id="expNote"></small>
       <details id="otherExports">
-        <summary>在剪映或 PR 里自己剪</summary>
+        <summary>导出剪辑素材</summary>
         <div class="row">
           <button id="one">当前页图片 · PNG</button><button id="batch">全部图片 · ZIP</button>
         </div>
-        <small>把透明图片放在谱面视频上方。ZIP 还包含剪辑清单。</small>
-        <a id="retry" hidden>重新下载上次的 ZIP</a>
+        <small>在剪映或 PR 里，把图片叠在视频上。ZIP 含剪辑清单。</small>
+        <a id="retry" hidden>重新下载 ZIP</a>
         <small id="geom" hidden></small>
-        <button id="more" class="plain">使用备用合成器 →</button>
+        <button id="more" class="plain">备用合成器 →</button>
       </details>
     </dialog>
     <dialog id="swapBoard" aria-labelledby="swapTitle">
@@ -543,18 +552,17 @@
       </form>
       <details>
         <summary>分表与素材</summary>
-        <p>使用 Yurisaki 5 × 10 完整原图，JPG、PNG 或 WebP，宽度至少 960 像素，最大 32 MB。</p>
-        <p>
-          「素材库」按曲名或编号匹配，如 Testify [BYD
-          12].mp4、B50.mp4。请核对难度。缺素材可点「找缺的视频」。
-        </p>
+        <p>导入 Yurisaki 5 × 10 完整原图。支持 JPG、PNG、WebP，宽度至少 960 像素，最大 32 MB。</p>
+        <p>「素材库」按曲名或编号匹配视频，如 Testify [BYD 12].mp4、B50.mp4。请核对难度。</p>
       </details>
       <details>
         <summary>选段与翻页</summary>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
         <p>滚轮缩放波形，Shift + 滚轮平移。拖选段中间可整段移动，按住 Alt 可单独调整当前页。</p>
-        <p>「在此分页」按播放位置拆成两页，原点评留在前页。Ctrl + Z 撤销，Ctrl + Y 重做。</p>
-        <p>加页自动接上页终点。首尾相接只翻点评，否则谱面一起翻。连播会跳过未选段或缺视频的页。</p>
+        <p>「在此分页」从播放位置拆成两页，点评留在前页。用 **文字** 高亮重点。</p>
+        <p>Ctrl + Z 撤销，Ctrl + Y 重做。</p>
+        <p>加页自动接上页终点。首尾相接只翻点评，否则谱面一起翻。</p>
+        <p>「从这里连播」从本曲第一段播到 B1，跳过未选段或缺视频的页。</p>
       </details>
       <details>
         <summary>工程与外观</summary>
@@ -568,17 +576,17 @@
       </details>
       <details>
         <summary>导出视频</summary>
-        <p>整片按 B50 到 B1 合成已选片段。「选曲」可导出一首或连续多首，选两首可单独看衔接。</p>
+        <p>「整片」从 B50 到 B1 导出已选片段。「选曲」可导出一首或连续多首，选两首可单独看衔接。</p>
       </details>
       <details id="mp4">
-        <summary>浏览器无法导出时，怎么用备用合成器？</summary>
+        <summary>备用合成器</summary>
         <p>
           ① 安装带 Tk 的 Python 3.9 或以上版本，准备带 libx264 和 AAC 的 FFmpeg，把 ffmpeg.exe
           放在合成器旁边或启动后手动选择。
         </p>
         <p>
-          ② 点「导出」→「在剪映或 PR 里自己剪」→「全部图片」。把视频放在同一个文件夹，按
-          B50-曲名.mp4 这样命名，每个排名一个文件。
+          ② 点「导出」→「导出剪辑素材」→「全部图片」。把视频放在同一个文件夹，按 B50-曲名.mp4
+          这样命名，每个排名一个文件。
         </p>
         <p>
           ③ 双击「启动视频合成器.cmd」，选择下载的 ZIP
@@ -590,7 +598,7 @@
         </p>
       </details>
       <details>
-        <summary>如何放进 PR 或剪映？</summary>
+        <summary>用剪映或 PR 剪辑</summary>
         <p>
           解压导出的 ZIP，按剪辑清单把谱面放下层，透明 PNG 原尺寸放上层。画布设为 1920 ×
           1080。谱面中心为 (620, 560)，4:3 窗口为 1120 × 840，16:9 为 1120 × 630。

@@ -13,7 +13,7 @@ function previewButton() {
     !playingAll &&
     (clips[0]?.r !== rank ||
       (clips.at(-1)?.r === rank && !look.intro && !look.chapters && !ending.enabled));
-  btn.textContent = playingAll ? '■ 停止连播' : '▶ 从本曲连播';
+  btn.textContent = playingAll ? '■ 停止连播' : '▶ 从这里连播';
 }
 function cancelPreview() {
   looping = false;
@@ -39,7 +39,7 @@ function trimStatus() {
   $('playerBar').hidden = video.hidden;
   $('dropVideo').hidden = !video.hidden || !atlas;
   updatePlayer();
-  $('pick').textContent = video.hidden ? '选择本曲视频' : '更换本曲视频';
+  $('pick').textContent = video.hidden ? '选择视频' : '更换视频';
   const x = track().pages[pg];
   const invalid = x.start != null && x.end != null && x.start >= x.end;
   const tooLong =
@@ -121,7 +121,7 @@ $('previewAll').onclick = () => {
     return;
   }
   const clips = previewClips();
-  if (!clips.length || clips[0].r !== rank) return msg('请先选好本曲片段。');
+  if (!clips.length || clips[0].r !== rank) return msg('请先为本曲选段。');
   if (planClips(tracks, movies).some((x) => x.r <= rank && positioned(x.p) && !x.file))
     msg('连播将跳过缺视频的曲目。');
   cancelPreview();
@@ -374,8 +374,7 @@ async function applyRatios(auto = false) {
   if (
     !movies.size ||
     busy ||
-    (!auto &&
-      !confirm('按已匹配视频的原始宽高比更新画幅？会覆盖对应曲目的手动设置，无法识别的保留原样。'))
+    (!auto && !confirm('自动适配所有已匹配视频的画幅？会覆盖手动设置，无法识别的保留原样。'))
   )
     return;
   busy = true;

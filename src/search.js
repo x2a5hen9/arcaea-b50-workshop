@@ -18,7 +18,7 @@ function renderSearch() {
   $('preferredCreator').hidden = $('copyVideoPrompt').disabled = !searchable.length;
   $('videoPrompt').hidden = true;
   $('searchMessage').textContent = searchable.length
-    ? '点击曲目链接，前往 B 站。'
+    ? '可去 B 站搜索，或复制提示词交给 AI。'
     : '请先核对下列曲目。';
   for (const chart of [...searchable, ...rest]) {
     const row = document.createElement('div');
@@ -53,7 +53,7 @@ function renderSearch() {
 }
 $('findVideos').onclick = () => {
   if (!$('applyMeta').disabled) {
-    $('libNote').textContent = '请先保存校对，再查找缺少的视频。';
+    $('libNote').textContent = '请先保存校对。';
     return;
   }
   pendingCharts = missingCharts(tracks, matches);
@@ -74,6 +74,6 @@ $('copyVideoPrompt').onclick = async () => {
     box.value = prompt;
     box.hidden = false;
     box.select();
-    message.textContent = '浏览器未允许自动复制，请按 Ctrl+C。';
+    message.textContent = '请按 Ctrl+C 复制。';
   }
 };

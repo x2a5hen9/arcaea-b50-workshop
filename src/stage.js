@@ -481,7 +481,7 @@ function reviewHint(page, n = layoutNote(page).lines.length) {
   const label =
     n > 11
       ? '超出 ' + (n - 11) + ' 行'
-      : (page.text ? n : 0) + ' / 11 行　·　' + (short ? '偏快，建议 ' + fast + ' 秒' : '**高亮**');
+      : (page.text ? n : 0) + ' / 11 行' + (short ? '　·　偏快，建议 ' + fast + ' 秒' : '');
   if (hint.textContent !== label) hint.textContent = label;
   hint.className = n > 11 ? 'warn' : short ? 'quick' : '';
 }
