@@ -1,19 +1,25 @@
 'use strict';
 // A slow image decode or file read must not replace a more recent selection.
 let importRevision = 0;
-async function decode(url) {
-  let img = new Image();
+async function decode(url, inJob = false) {
+  const img = new Image();
   img.src = url;
-  await img.decode();
+  try {
+    if (inJob) await jobRead(img.decode());
+    else await img.decode();
+  } catch (error) {
+    img.removeAttribute('src');
+    throw error;
+  }
   return img;
 }
-async function decodeBoard(file) {
+async function decodeBoard(file, inJob = false) {
   if (file.size > 32000000 || !/^image\/(jpeg|png|webp)$/.test(file.type))
     throw Error('请选择 32 MB 以内的 JPG、PNG 或 WebP 分表原图。');
   const url = URL.createObjectURL(file);
   let im;
   try {
-    im = await decode(url);
+    im = await decode(url, inJob);
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -244,7 +250,13 @@ async function openProject(data, recovering = false, revision = ++importRevision
         throw Error('B' + (i + 1) + ' · ' + error.message);
       }
     }
-    if (!legacy && a.show) item.show = readCue(a.show, true);
+    if (!legacy && a.show != null) {
+      try {
+        item.show = readCue(a.show, true);
+      } catch (error) {
+        throw Error('B' + (i + 1) + ' 曲前演出 · ' + error.message);
+      }
+    }
     if (legacy && showFiles.has(tracks[i])) showFiles.set(item, showFiles.get(tracks[i]));
     if (legacy && jackets.has(tracks[i])) jackets.set(item, jackets.get(tracks[i]));
     if (Number.isInteger(a.rating) && a.rating >= 0 && a.rating <= 5) item.rating = a.rating;
@@ -271,14 +283,26 @@ async function openProject(data, recovering = false, revision = ++importRevision
     });
     return item;
   });
-  if (!legacy) await restoreJackets(list, fresh);
-  const style = legacy ? null : await unpackLook(data.look);
   const credits = legacy ? null : readEnding(data.ending);
-  const historyData = legacy ? null : await unpackReplay(data.replay);
+  const hasCards = !legacy && data.cards != null && data.cards !== '';
+  if (!legacy) {
+    if (hasCards) {
+      if (typeof data.cards !== 'string' || !data.cards.startsWith('data:image/png;base64,'))
+        throw Error('工程成绩卡无效');
+      checkImageSize(data.cards, 1700, 1000, '工程成绩卡');
+    }
+    validateReplay(data.replay);
+    validateJackets(list);
+  }
+  const style = legacy ? null : await unpackLook(data.look);
+  if (!legacy) {
+    await restoreJackets(list, fresh, revision);
+    if (revision !== importRevision || busy) return;
+  }
+  const historyData = legacy ? null : await unpackReplay(data.replay, revision);
+  if (revision !== importRevision || busy) return;
   let a = legacy ? atlas : null;
-  if (!legacy && data.cards != null && data.cards !== '') {
-    if (typeof data.cards !== 'string' || !data.cards.startsWith('data:image/png;base64,'))
-      throw Error('工程成绩卡无效');
+  if (hasCards) {
     const im = await decode(data.cards);
     if (im.width !== 1700 || im.height !== 1000) throw Error('成绩卡尺寸不匹配');
     a = document.createElement('canvas');

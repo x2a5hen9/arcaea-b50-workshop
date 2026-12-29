@@ -84,6 +84,29 @@ class SyncTest(unittest.TestCase):
                             '-f', 'rawvideo', '-')
             self.assertEqual(len(frames), 24)
 
+    def test_broken_last_overlay_preflight(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            ffmpeg('-f', 'lavfi', '-i', 'color=blue:s=320x180:r=30:d=1',
+                   '-c:v', 'libx264', root/'B50.mp4')
+            png = ffmpeg('-f', 'lavfi', '-i', 'color=black@0:s=1920x1080,format=rgba',
+                         '-frames:v', '1', '-c:v', 'png', '-f', 'image2pipe', '-')
+            archive = root/'test.zip'
+            with ZipFile(archive, 'w') as pack:
+                pack.writestr('01-B50-P01.png', png)
+                pack.writestr('01-B50-P02.png', b'bad')
+                pack.writestr('剪辑清单.csv', '排名,原片起点秒,原片终点秒,叠图,高,宽\n'
+                              'B50,0.1,0.3,01-B50-P01.png,630,1120\n'
+                              'B50,0.3,0.5,01-B50-P02.png,630,1120\n')
+            messages=[]
+            with self.assertRaises(ValueError) as caught:
+                composer.compose(archive,root,root,log=messages.append)
+            print('bad last overlay',messages,str(caught.exception))
+            self.assertIn('01-B50-P02.png',str(caught.exception))
+            self.assertFalse(any(' / ' in msg for msg in messages))
+            self.assertFalse(list(root.glob('b50_*')))
+            self.assertFalse(list(root.glob('B50-逐曲*')))
+
     def test_last_partial_frame(self):
         # At 5 fps the final picture spans 1.8 to 2.0. A seek to 1.9 must keep it.
         with tempfile.TemporaryDirectory() as folder:
@@ -102,3 +125,35 @@ class SyncTest(unittest.TestCase):
                          '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-')
             self.assertEqual(len(rgb), 6*3)
             self.assertGreater(min(rgb[2::3]), 200)
+
+    def test_container_outlives_picture(self):
+        # The container duration is taken from audio and overstates available video.
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder)
+            dest=root  # Prior exports alongside the source must not shadow it.
+            ffmpeg('-f','lavfi','-i','color=red:s=320x180:r=30:d=0.5',
+                   '-f','lavfi','-i','sine=sample_rate=48000:d=3',
+                   '-c:v','libx264','-c:a','aac',root/'B50.mp4')
+            png=ffmpeg('-f','lavfi','-i','color=black@0:s=1920x1080,format=rgba',
+                       '-frames:v','1','-c:v','png','-f','image2pipe','-')
+            archive=root/'test.zip'
+            for end in (0.4,0.8,2.5):
+                with self.subTest(end=end):
+                    with ZipFile(archive,'w') as pack:
+                        pack.writestr('01-B50-P01.png',png)
+                        pack.writestr('剪辑清单.csv','排名,原片起点秒,原片终点秒,叠图,高,宽,页进度\n'
+                                      f'B50,0,{end},01-B50-P01.png,630,1120,1\n')
+                    try:
+                        movie=composer.compose(archive,root,dest,log=lambda _:None)
+                    except ValueError as err:
+                        print('end',end,'rejected',err)
+                        self.assertGreater(end,0.5)
+                        self.assertRegex(str(err),'B50.*画面')
+                    else:
+                        frames=ffmpeg('-i',movie,'-an','-vf','scale=1:1','-pix_fmt','gray',
+                                      '-fps_mode','passthrough','-f','rawvideo','-')
+                        print('end',end,'requested',round(60*end),'video frames published',len(frames))
+                        self.assertLessEqual(end,0.5)
+                        self.assertEqual(len(frames),24)
+                    self.assertFalse(list(dest.glob('b50_*')))
+                    self.assertEqual(len(list(dest.glob('B50-逐曲*'))),1)

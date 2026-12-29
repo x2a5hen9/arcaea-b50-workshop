@@ -68,6 +68,51 @@ def memory():
     return total // 1048576
 
 
+def stall(page, mode):
+    """Hold one read even after disposal, then deliver a late result after cancellation."""
+    page.fill('#clipIn','0')
+    page.fill('#clipOut','0.2')
+    page.evaluate("""async kind=>{
+      await audioProfile(movies.get(rank))
+      window.mode=kind
+      window.release=null
+      window.lateClosed=0
+      const M=Mediabunny
+      const proto=kind==='probe'?M.Input.prototype:
+        kind==='video'?M.VideoSampleSink.prototype:M.AudioBufferSink.prototype
+      const method=kind==='probe'?'getPrimaryVideoTrack':kind==='video'?'samplesAtTimestamps':'buffers'
+      const original=proto[method]
+      const wait=()=>new Promise(resolve=>window.release=resolve)
+      proto[method]=function(...args){
+        proto[method]=original
+        if(kind==='probe') return wait().then(()=>null)
+        return (async function*(){
+          await wait()
+          if(kind==='video') yield {close(){lateClosed++}}
+        })()
+      }
+    }""",mode)
+    before=page.evaluate('size()')
+    page.click('#export')
+    page.click('#makeMovie')
+    page.wait_for_function('!!release && busy',timeout=5000)
+    if mode=='video':
+        page.keyboard.press('Escape')
+    else:
+        page.click('#cancel')
+    page.wait_for_timeout(350)
+    state=page.evaluate("""async()=>[busy,$('job').open,report.closed,report.aborted,
+                                      await size(),$('status').textContent]""")
+    page.evaluate('release()')
+    page.wait_for_function('!busy',timeout=3000)
+    page.wait_for_timeout(100)
+    closed=page.evaluate('lateClosed')
+    print(mode,'[busy, dialog, commits, aborts, bytes, status]',state,'late frame closed',closed)
+    page.evaluate('Object.assign(report,{writes:0,closed:0,aborted:0,bytes:0})')
+    return (state[:5]==[False,False,0,int(mode!='probe'),before] and '取消' in state[5]
+            and closed==int(mode=='video'))
+
+
 def export(page, mode, seconds, pages=1):
     page.evaluate('(m)=>{window.mode=m; $("status").textContent=""}', mode)
     page.fill('#clipIn','0')
@@ -128,6 +173,7 @@ if __name__=='__main__':
     parser.add_argument('--seconds',type=int,default=185)
     parser.add_argument('--pages',type=int,choices=range(1,21),default=1)
     parser.add_argument('--silent',action='store_true')
+    parser.add_argument('--uhd',action='store_true',help='4K 23.976 fps H.264/AAC input instead of 320x180 WebM')
     parser.add_argument('--disk-profile',action='store_true',
                         help='isolated temporary browser profile for disk-backed private storage')
     parser.add_argument('--modes',nargs='+',default=['ok','cancel','partial','write','close','slow'])
@@ -135,11 +181,15 @@ if __name__=='__main__':
     entry='src/index.html' if args.src else 'dist/B50模板工坊.html'
     print(entry, 'Opus' if args.opus else 'AAC', args.seconds,'x',args.pages,'silent',args.silent)
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as driver:
-        source=Path(tmp)/'B50.webm'
-        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc2=s=320x180:r=30',
+        size='3840x2160:r=24000/1001' if args.uhd else '320x180:r=30'
+        source=Path(tmp)/('B50.mp4' if args.uhd else 'B50.webm')
+        video=(['-c:v','libx264','-threads','2','-preset','veryfast','-crf','24','-g','120']
+               if args.uhd else ['-c:v','libvpx','-deadline','realtime','-cpu-used','8'])
+        audio=['-an'] if args.silent else ['-c:a','aac' if args.uhd else 'libopus']
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','testsrc2=s='+size,
                         '-f','lavfi','-i','sine=sample_rate=48000','-t',str(args.seconds),
-                        '-c:v','libvpx','-deadline','realtime','-cpu-used','8',
-                        *(['-an'] if args.silent else ['-c:a','libopus']),source],check=True)
+                        *video,*audio,source],check=True)
+        print('Input',size,source.name,source.stat().st_size,'bytes')
         profile = Path(tmp)/'profile' if args.disk_profile else None
         print('Temporary disk profile:', bool(profile))
         browser = launch(driver, profile)
@@ -167,7 +217,12 @@ if __name__=='__main__':
         if args.opus:
             use_opus(tab)
         tab.evaluate(SETUP)
+        stalled=[]
         for mode in args.modes:
+            if mode in ('probe','video','audio'):
+                if not stall(tab,mode):
+                    stalled.append(mode)
+                continue
             export(tab,mode,args.seconds if mode=='slow' else min(10 if mode=='partial' else 3,args.seconds),
                    args.pages if mode=='slow' else 1)
         tab.wait_for_timeout(1200)
@@ -176,4 +231,5 @@ if __name__=='__main__':
             files=[f.stat().st_size for f in profile.rglob('*') if f.is_file()]
             print('Largest profile file bytes:', max(files,default=0))
         assert not errors,errors
+        assert not stalled,stalled
         browser.close()

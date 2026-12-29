@@ -28,6 +28,13 @@ def check(tab):
         ('bad numeric field', {'meta':{'score':-1}},'B37'),
         ('long page', {'pages':[{'text':'ok'},{'text':'x'*3001}]},'B37 第 2 页'),
         ('bad time', {'pages':[{'text':'ok'},{'text':'','start':-1}]},'B37 第 2 页'),
+        ('missing show name', {'show':False}, 'B37'),
+        ('show duration', {'show':{'name':'test.mp4','end':61}}, 'B37'),
+        ('ending object', {'ending':[]}, '片尾'),
+        ('cue collection', {'ending':{'cues':'corrupt'}}, '音乐'),
+        ('bad ending', {'ending':{'cues':{'ending':0}}}, '片尾音乐'),
+        ('bad fade', {'ending':{'cues':{'replay':{'name':'test.wav','rise':-1}}}}, '回溯音乐'),
+        ('intro duration', {'ending':{'cues':{'intro':{'name':'test.wav','end':61}}}}, '片头音乐'),
         ('bad cover', {'cover':'bad'}, 'B37'),
     ]
     failures=[]
@@ -36,7 +43,7 @@ def check(tab):
         tab.fill('#review','unsaved')
         tab.evaluate('window.previous=tracks')
         damaged=json.loads(json.dumps(minimal))
-        if label=='cards':
+        if 'cards' in change or 'ending' in change:
             damaged.update(change)
         else:
             damaged['tracks'][36].update(change)
@@ -46,6 +53,13 @@ def check(tab):
         print(label,'intact',intact,'feedback',note)
         if not intact or location not in note:
             failures.append(label)
+    # Old projects stored only the ending file name. Never import a draft's local handles.
+    load({**minimal,'ending':{'audio':'old.wav'},'localCues':{'ending':'private'}})
+    with tab.expect_download() as downloaded:
+        tab.click('#save')
+    old=json.loads(downloaded.value.path().read_text('utf8'))
+    assert old['ending']['cues']['ending']['name']=='old.wav' and 'localCues' not in old
+    print('legacy ending restored without draft handles')
     huge={**minimal,'rank':50,'pg':19,'tracks':[{'pages':[{'text':'测'*1800}]*20}]*50}
     ms=load(huge)
     assert tab.input_value('#review')=='测'*1800 and tab.is_disabled('#add')

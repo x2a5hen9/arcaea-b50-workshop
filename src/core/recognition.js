@@ -1,5 +1,5 @@
 'use strict';
-// Work only on the normalized text and difficulty strip. No jacket or player features.
+// Normal recognition reads card text. Replay uses jackets and only needs the last constant.
 const difficultyColors = {
   INS: [39, 47, 119],
   ETR: [83, 58, 110],
@@ -40,8 +40,8 @@ function readFeatures(canvas, withJackets = false) {
     return {
       art,
       difficulty: diffs[0][0] < 27 && diffs[1][0] - diffs[0][0] > 4 ? diffs[0][1] : '',
-      title: profile(110, 6, 60, 5, 3, 4),
-      constant: profile(173, 60, 29, 14, 1, 1),
+      title: withJackets ? null : profile(110, 6, 60, 5, 3, 4),
+      constant: withJackets && i !== 49 ? null : profile(173, 60, 29, 14, 1, 1),
       digits: [100, 118, 143, 161, 179, 204, 222, 240].map((x) => profile(x, 30, 9, 11, 2, 2)),
     };
   });

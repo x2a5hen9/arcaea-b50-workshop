@@ -72,7 +72,7 @@ $('autoDialog').onclose = async () => {
         i + 1 + ' / ' + batch.length + '　·　B' + r + '　' + (tracks[r - 1].meta.name || file.name);
       let range;
       if ((await detect(file)) != null && !abort) {
-        const profile = await audioProfile(file);
+        const profile = await audioProfile(file, true);
         range = suggestRange(durations.get(file), seconds, profile?.levels);
       }
       if (abort) {

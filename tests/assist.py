@@ -1,4 +1,5 @@
 """Use synthetic tones to check the editor and decoded MP4 without game files."""
+import argparse
 import array
 import math
 from pathlib import Path
@@ -6,18 +7,20 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
-from browser_env import address, launch
+from browser_env import address, launch, use_opus
 
 
 def ff(*args):
     return subprocess.check_output(['ffmpeg', '-v', 'error', '-nostdin', *args])
 
 
-def check(page, entry, folder):
+def check(page, entry, folder, opus=False):
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     page.on('dialog', lambda d: d.accept())
     page.goto(address(entry))
+    if opus:
+        use_opus(page)
     page.click('#demo')
     page.evaluate("""()=>{
       Object.defineProperty(window,'showSaveFilePicker',{value:undefined})
@@ -88,6 +91,9 @@ def check(page, entry, folder):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--opus', action='store_true', help='use Opus on this test page only')
+    args = parser.parse_args()
     with TemporaryDirectory() as tmp, sync_playwright() as driver:
         folder = Path(tmp)
         for r, gain in [(50,.8),(49,.25)]:
@@ -97,6 +103,6 @@ if __name__ == '__main__':
         browser = launch(driver)
         for entry in ['src/index.html','dist/B50模板工坊.html']:
             tab = browser.new_page()
-            check(tab, entry, folder)
+            check(tab, entry, folder, args.opus)
             tab.close()
         browser.close()

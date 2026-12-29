@@ -26,7 +26,25 @@ def fixture(path):
        '-c:v', 'libx264', '-c:a', 'aac', path)
 
 
-def measure(movie):
+def check_progress(movie, y):
+    # Sample the filled cyan rail, not its white diamond. Tolerate antialiasing
+    # and 4:2:0 chroma loss around the moving marker.
+    strip = ff('-i',movie,'-an','-vf',f'crop=1120:4:60:{y-2}',
+               '-pix_fmt','rgb24','-fps_mode','passthrough','-f','rawvideo','-')
+    widths, expected = [], []
+    offset = 0
+    for count in (84,78,48,42):
+        for local in (0,count//2,count-1):
+            pos = ((offset+local)*4+2)*1120*3
+            row = strip[pos:pos+1120*3]
+            widths.append(sum(r<120 and b>r+40 for r,b in zip(row[::3],row[2::3])))
+            expected.append(round(1120*local/(count-1)))
+        offset += count
+    print('page progress in pixels (first, middle, last)',widths)
+    assert all(abs(a-b)<24 for a,b in zip(widths,expected)),(widths,expected)
+
+
+def measure(movie, y):
     rgb = ff('-i', movie, '-an', '-vf', 'crop=8:8:620:560,scale=1:1', '-pix_fmt', 'gray',
              '-fps_mode', 'passthrough', '-f', 'rawvideo', '-')
     pcm = array.array('h', ff('-i', movie, '-vn', '-ac', '1', '-ar', '48000', '-f', 's16le', '-'))
@@ -40,9 +58,10 @@ def measure(movie):
     assert len(visual)==len(sound)==4
     for expected, flash, pulse in zip([.5,2.3,3.2,3.9],visual,sound):
         assert abs(flash-expected)<.025 and abs(pulse-flash)<.035, (expected,flash,pulse)
+    check_progress(movie, y)
 
 
-def export(tab, source, opus):
+def export(tab, source, opus, narrow=False):
     tab.click('#demo')
     if opus:
         use_opus(tab)
@@ -54,12 +73,16 @@ def export(tab, source, opus):
         .map(([start,end])=>({start,end,text:'sync'}))
       go(50,0)
     }""")
+    if narrow:
+        tab.click('#extras summary')
+        tab.select_option('#ratio','4:3')
+    y = 1005 if narrow else 900
     tab.click('#export')
     assert '4.2 秒' in tab.inner_text('#scope')
     with tab.expect_download(timeout=30000) as download:
         tab.click('#makeMovie')
     print('Browser MP4')
-    measure(download.value.path())
+    measure(download.value.path(), y)
     tab.click('#export')
     tab.click('#otherExports summary')
     with tab.expect_download(timeout=45000) as archive:
@@ -67,7 +90,7 @@ def export(tab, source, opus):
     print('Browser ZIP to FFmpeg')
     with TemporaryDirectory() as dest:
         movie=composer.compose(archive.value.path(), source.parent, dest)
-        measure(movie)
+        measure(movie, y)
 
 
 if __name__=='__main__':
@@ -83,6 +106,6 @@ if __name__=='__main__':
             tab=browser.new_page()
             tab.on('console',lambda msg:print(msg.text) if msg.type=='error' else None)
             tab.goto(address(entry))
-            export(tab,source,args.opus)
+            export(tab,source,args.opus,narrow=entry.startswith('dist/'))
             tab.close()
         browser.close()

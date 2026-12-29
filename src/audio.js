@@ -15,6 +15,7 @@ async function analyzeFile(file, session) {
   let input;
   try {
     input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(file) });
+    session.input = input;
     const track = await input.getPrimaryAudioTrack();
     if (!track || !(await track.canDecode())) return null;
     const duration = await track.computeDuration();
@@ -55,10 +56,21 @@ async function analyzeFile(file, session) {
     // Unsupported audio should not prevent editing the video.
     return null;
   } finally {
-    input?.dispose();
+    session.input?.dispose();
+    session.input = null;
   }
 }
-function audioProfile(file, forExport = false) {
+function stopProfile(entry) {
+  entry.cancelled = true;
+  const input = entry.input;
+  entry.input = null;
+  input?.dispose();
+}
+function releaseProfile(file) {
+  const entry = audioProfiles.get(file);
+  if (entry && !entry.done && !entry.inJob) stopProfile(entry);
+}
+function audioProfile(file, forJob = false) {
   let entry = audioProfiles.get(file);
   if (!entry || entry.cancelled) {
     entry = {};
@@ -70,8 +82,22 @@ function audioProfile(file, forExport = false) {
       return profile;
     });
   }
-  if (forExport) entry.exporting = true;
-  return entry.promise;
+  if (!forJob || entry.done) return entry.promise;
+  entry.inJob = true;
+  // A blocked demuxer may never yield another buffer. Allow Cancel or Esc
+  // to release the job even if the driver's promise settles much later.
+  let stop;
+  const stopped = new Promise((resolve) => {
+    stop = () => {
+      resolve(null);
+      stopProfile(entry);
+    };
+  });
+  stopJobRead = stop;
+  return Promise.race([entry.promise, stopped]).finally(() => {
+    if (stopJobRead === stop) stopJobRead = null;
+    entry.inJob = false;
+  });
 }
 function songGain(file) {
   return $('balance').checked ? (audioProfiles.get(file)?.result?.gain ?? 1) : 1;
@@ -89,8 +115,7 @@ $('balance').onchange = () => {
   markDirty();
 };
 function hideWave() {
-  const entry = audioProfiles.get(waveFile);
-  if (entry && !entry.done && !entry.exporting) entry.cancelled = true;
+  releaseProfile(waveFile);
   waveFile = null;
   resetWaveView();
   $('wave').hidden = true;

@@ -1,7 +1,10 @@
 """B50 模板工坊 · 备用合成器 · Python 3.9+ and FFmpeg. All media stays local."""
 import time
 import csv, io, re, shutil, subprocess, tempfile, threading, queue, zipfile
+from collections import Counter
+from itertools import islice
 from pathlib import Path
+from struct import pack as pack_bytes
 from datetime import datetime
 
 HOME = Path(__file__).resolve().parent
@@ -18,42 +21,63 @@ def require(flag, message):
     if not flag:
         raise ValueError(message)
 
+# Same names as src/core/matching.js. A proof next to B50.mp4 is not a second source.
+WORKSHOP_MOVIE = re.compile(r'(?:B[1-9]\d?-(?:第\d{1,2}页|选曲|B[1-9]\d?(?:-衔接)?)|B50-(?:逐曲分析|分表回溯|片尾|(?:试片|逐曲)-\d{8}-\d{6}-\d{6}))(?: ?\(\d+\))?\.mp4', re.I)
+
 def plan(pack, folder, preview):
     files = {}
     for path in folder.iterdir():
+        if WORKSHOP_MOVIE.fullmatch(path.name):
+            continue
         m = re.match(r'^b(\d+)',path.name,re.I)
         if m and path.is_file() and path.suffix.lower() in {'.mp4','.mkv','.mov','.webm','.m4v','.avi'}:
             files.setdefault(int(m[1]),[]).append(path)
-    require('剪辑清单.csv' in pack.namelist(),'请选择工坊生成的叠图 ZIP。')
+    members=Counter(pack.namelist())
+    require('剪辑清单.csv' in members,'请选择工坊生成的叠图 ZIP。')
+    require(members['剪辑清单.csv']==1,'ZIP 中有重复的剪辑清单。')
     require(pack.getinfo('剪辑清单.csv').file_size < 500000,'清单过大。')
-    rows = list(csv.DictReader(io.StringIO(pack.read('剪辑清单.csv').decode('utf-8-sig'))))
+    reader=csv.DictReader(io.StringIO(pack.read('剪辑清单.csv').decode('utf-8-sig')))
+    headers=reader.fieldnames or []
+    require(len(set(headers))==len(headers),'剪辑清单有重复列。')
+    require({'排名','原片起点秒','原片终点秒','叠图','高','宽'}.issubset(headers),'剪辑清单缺少必要列。')
+    rows=list(islice(reader,1001))
     require(0<len(rows)<=1000,'清单页数有误。')
     pages,missing,skipped = [],[],0
     cursor = 0
-    for row in rows:
+    for number,row in enumerate(rows,2):
+        require(None not in row and None not in row.values(),f'剪辑清单第 {number} 行列数不符。')
         rank = row['排名']
         require(re.fullmatch(r'B([1-9]|[1-4][0-9]|50)',rank),'排名有误。')
         start,end = row['原片起点秒'],row['原片终点秒']
         if not start and not end:
             skipped+=1
             continue
-        a,b = float(start),float(end)
+        try:
+            a,b=float(start),float(end)
+        except ValueError:
+            raise ValueError(rank+' 起止时间有误。') from None
         require(0<=a<b<=86400,rank+' 起止时间有误。')
         # Match clipFrames() in the browser, including sub-frame split points.
         n = int(b*FPS+.5)-int(a*FPS+.5)
         require(6<=n<=108000,rank+' 每页时长需在 0.1 秒到 30 分钟之间。')
         name = row['叠图']
-        require(re.fullmatch(r'\d\d-B\d\d-P\d\d\.png',name) and name in pack.namelist(),rank+' 缺少叠图。')
+        image=re.fullmatch(r'\d{2}-B(\d{2})-P(\d{2})\.png',name)
+        require(image and name in members,rank+' 缺少叠图。')
+        require(members[name]==1,'ZIP 中有重复叠图 '+name)
+        require(int(image[1])==int(rank[1:]),rank+' 与叠图编号不符 '+name)
         require(pack.getinfo(name).file_size<=16000000,rank+' 叠图过大。')
         matches = files.get(int(rank[1:]),[])
         if len(matches)!=1:
             missing.append(rank+(' 重号' if matches else ' 缺视频'))
             continue
-        h=int(row['高'])
-        require(h in (630,840) and int(row['宽'])==1120,'叠图规格不支持。')
-        review_h=int(row.get('点评高度','642'))
-        require(review_h in (532,642),'点评高度有误。')
-        pages.append(dict(rank=rank,source=matches[0],a=a,b=b,name=name,h=h,n=n,cursor=cursor,review_h=review_h))
+        try:
+            h,w,review_h=int(row['高']),int(row['宽']),int(row.get('点评高度','642'))
+        except ValueError:
+            raise ValueError(rank+' 叠图尺寸有误。') from None
+        require(h in (630,840) and w==1120,rank+' 叠图规格不支持。')
+        require(review_h in (532,642),rank+' 点评高度有误。')
+        pages.append(dict(rank=rank,source=matches[0],a=a,b=b,name=name,h=h,n=n,cursor=cursor,
+                          review_h=review_h,progress=row.get('页进度')=='1'))
         cursor+=n
         if preview and len(pages)==2:
             break
@@ -110,6 +134,34 @@ def turn_graph(folder,previous,page,index,source):
             '[under][fold]overlay=eof_action=pass,format=yuv420p[v]')
 
 
+def progress_strip(folder):
+    """One still for the whole job. Slide a 1120px crop past the diamond (stage.js)."""
+    strip=bytearray()
+    for y in range(-10,10):
+        line=bytearray(bytes.fromhex('efeaf8ff' if -6<=y<6 else '00000000')*2240)
+        if -2<=y<2:
+            line[:]=bytes.fromhex('288ba9ff')*1120+bytes.fromhex('b5a6c6ff')*1120
+        for x in range(-10,10):
+            distance=abs(x+.5)+abs(y+.5)
+            if distance<10:
+                color='b3fcffff' if distance<3 else '2489a5ff' if distance<8 else 'ffffffff'
+                pos=(1120+x)*4
+                line[pos:pos+4]=bytes.fromhex(color)
+        strip.extend(line)
+    (folder/'progress.rgba').write_bytes(strip)
+
+
+def progress_graph(page,source):
+    index=source.count('-i')
+    source+=['-f','rawvideo','-pixel_format','rgba','-video_size','2240x20',
+             '-framerate',str(FPS),'-i','progress.rgba']
+    last=page['n']-1
+    top=560+page['h']//2+25-10
+    return (f";[{index}:v]tpad=stop_mode=clone:stop={last},"
+            f"crop=1120:20:x='1120-round(1120*n/{last})':y=0[rail];"
+            f"[picture][rail]overlay=60:{top}:eof_action=pass,format=yuv420p[v]")
+
+
 def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=lambda:False):
     ff = ff or find_ffmpeg()
     require(ff,'找不到 FFmpeg，请将 ffmpeg.exe 放在本工具旁边。')
@@ -153,6 +205,14 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
             if proc.returncode:
                 raise ValueError('编码失败 '+report.read_text('utf8','replace')[-350:])
 
+        # Reject a bad last page before encoding any earlier pages. Read only
+        # the signature and dimensions here. The full read below checks CRC.
+        for p in pages:
+            check()
+            with pack.open(p['name']) as stream:
+                header=stream.read(24)
+            require(header==b'\x89PNG\r\n\x1a\n\0\0\0\rIHDR'+pack_bytes('>II',1920,1080),
+                    p['name']+' 需要 1920 × 1080 的 PNG。')
         probes={}
         for p in pages:
             check()
@@ -164,6 +224,8 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
                 dur=3600*int(m[1])+60*int(m[2])+float(m[3])
                 probes[f]=(dur,'Audio:' in raw)
             require(p['b']<=probes[f][0]+.03,p['rank']+' 的终点超过视频长度。')
+        if any(p['progress'] for p in pages):
+            progress_strip(d)
         entries=['ffconcat version 1.0']
         chapters=[';FFMETADATA1']
         with (d/'audio.pcm').open('wb') as pcm:
@@ -174,9 +236,7 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
                 if first:
                     end=next((q['cursor'] for q in pages[i+1:] if q['rank']!=p['rank']),total)
                     chapters+=['[CHAPTER]','TIMEBASE=1/60','START='+str(p['cursor']),'END='+str(end),'title='+p['rank']]
-                image=pack.read(p['name'])
-                require(image[:8]==b'\x89PNG\r\n\x1a\n' and image[16:24]==b'\0\0\x07\x80\0\0\x04\x38','需要 1920 × 1080 的 PNG。')
-                (d/'art.png').write_bytes(image)
+                (d/'art.png').write_bytes(pack.read(p['name']))
                 h=p['h']
                 # Anchor both streams to the first page and advance by emitted frames.
                 if first or not adjacent(pages[i-1],p):
@@ -189,13 +249,17 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
                 offset=f'{max(0,seek-lead/FPS):.6f}'
                 source=['-ss',offset,'-t',str((lead+n)/FPS+.12),'-i',str(p['source'].resolve()),'-i','art.png']
                 # Fit, then pad to the transparent rectangle. Never stretch a wide source.
-                graph=(f'[0:v]fps=60:start_time=0,tpad=stop_mode=clone:stop=60,'
+                # Container duration may include audio long after video ends.
+                # Allow two frames for timestamp rounding, not a long freeze.
+                graph=(f'[0:v]fps=60:start_time=0,tpad=stop_mode=clone:stop=2,'
                        f'trim=start_frame={lead}:end_frame={lead+n},setpts=N/(60*TB),'
                        f'scale=1120:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,'
                        'pad=1920:1080:620-iw/2:560-ih/2:black,setsar=1[base];'
                        '[base][1:v]overlay=0:0:eof_action=repeat,format=yuv420p[v]')
                 if not first:
                     graph=graph.removesuffix('[v]')+'[incoming]'+turn_graph(d,pages[i-1],p,i,source)
+                if p['progress']:
+                    graph=graph.removesuffix('[v]')+'[picture]'+progress_graph(p,source)
                 audio='[0:a:0]' if probes[p['source']][1] else 'anullsrc=r=48000:cl=stereo,'
                 samples=n*800
                 fade=min(3360,samples//3)
@@ -206,8 +270,12 @@ def compose(archive, folder, dest, preview=False, ff=None, log=print, cancelled=
                     graph+=f',afade=t=out:ss={samples-fade}:ns={fade}'
                 graph+='[a]'
                 out=f'part{i:04}.mp4'
-                run([*source,'-filter_complex',graph,'-map','[v]','-an','-c:v','libx264','-preset','veryfast',
+                run(['-progress','frames.txt',*source,'-filter_complex',graph,'-map','[v]','-an','-c:v','libx264','-preset','veryfast',
                      '-crf','17','-video_track_timescale','60000',out,'-map','[a]','-ac','2','-ar','48000','-f','s16le','part.pcm'])
+                # Read the encoder's own final count, without requiring ffprobe.
+                counts=re.findall(r'^frame=\s*(\d+)',(d/'frames.txt').read_text('ascii'),re.M)
+                require(counts and int(counts[-1])==n,
+                        p['rank']+' 画面帧数不足或异常，请检查选段终点和视频轨。')
                 require((d/'part.pcm').stat().st_size==samples*4,'音频时长异常 '+p['rank'])
                 with (d/'part.pcm').open('rb') as part:shutil.copyfileobj(part,pcm)
                 us=round((p['cursor']+n)*1e6/FPS)-round(p['cursor']*1e6/FPS)

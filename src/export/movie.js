@@ -3,6 +3,43 @@
 function checkStop() {
   if (abort) throw new DOMException('已取消导出', 'AbortError');
 }
+// A stream write can overlap the next media read. Keep cancellation bound to
+// this export so a delayed disk response cannot resume a later job.
+function movieStream(writer, signal) {
+  return new WritableStream({
+    write(chunk) {
+      signal.throwIfAborted();
+      return new Promise((resolve, reject) => {
+        const stop = () => reject(signal.reason);
+        signal.addEventListener('abort', stop, { once: true });
+        writer
+          .write(chunk)
+          .then(resolve, reject)
+          .finally(() => signal.removeEventListener('abort', stop));
+      });
+    },
+  });
+}
+async function closeMovieSource(source) {
+  // Async generators queue return() behind next(). Dispose the owning input
+  // in the caller's finally even when next() is still waiting for I/O.
+  const closing = source?.return();
+  if (abort) closing?.catch(() => {});
+  else await closing;
+}
+async function* movieSamples(sink, times) {
+  const source = sink.samplesAtTimestamps(times);
+  try {
+    for (;;) {
+      checkStop();
+      const item = await jobRead(source.next(), (late) => late.value?.close());
+      if (item.done) return;
+      yield item.value;
+    }
+  } finally {
+    await closeMovieSource(source);
+  }
+}
 async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
   const extra = x.lead?.n || 0;
   const start = x.p.start - extra / FPS,
@@ -23,7 +60,7 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
       if (ctx) {
         for (;;) {
           if (!item) {
-            item = await source.next();
+            item = await jobRead(source.next());
             checkStop();
           }
           if (item.done || item.value.timestamp >= until) break;
@@ -67,7 +104,7 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
       yield data;
     }
   } finally {
-    await source?.return();
+    await closeMovieSource(source);
   }
 }
 async function checkShow(M, row) {
@@ -75,9 +112,9 @@ async function checkShow(M, row) {
   if (!file) throw Error('请重新选择曲前演出');
   const input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(file) });
   try {
-    const v = await input.getPrimaryVideoTrack();
-    if (!v || !(await v.canDecode())) throw Error('演出视频无法解码');
-    const duration = await v.computeDuration();
+    const v = await jobRead(input.getPrimaryVideoTrack());
+    if (!v || !(await jobRead(v.canDecode()))) throw Error('演出视频无法解码');
+    const duration = await jobRead(v.computeDuration());
     if (row.show.end > duration + 0.03) throw Error('演出选段超过视频时长');
     return { file, duration, start: row.show.start };
   } finally {
@@ -87,11 +124,11 @@ async function checkShow(M, row) {
 async function* showSamples(M, frames, { file, duration, start }) {
   const input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(file) });
   try {
-    const sink = new M.VideoSampleSink(await input.getPrimaryVideoTrack());
+    const sink = new M.VideoSampleSink(await jobRead(input.getPrimaryVideoTrack()));
     const times = Array.from({ length: frames }, (_, i) =>
       Math.min(duration - 0.0001, start + i / FPS),
     );
-    for await (const sample of sink.samplesAtTimestamps(times)) {
+    for await (const sample of movieSamples(sink, times)) {
       if (!sample) throw Error('演出选段缺少画面');
       try {
         yield sample;
@@ -153,11 +190,11 @@ async function makeMP4(list, total, tail, name) {
       if (!checked.has(x.file)) {
         info.textContent = '检查 B' + x.r + ' 的视频…';
         input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(x.file) });
-        const v = await input.getPrimaryVideoTrack(),
-          a = await input.getPrimaryAudioTrack();
-        if (!v || !(await v.canDecode()) || (a && !(await a.canDecode())))
+        const v = await jobRead(input.getPrimaryVideoTrack()),
+          a = await jobRead(input.getPrimaryAudioTrack());
+        if (!v || !(await jobRead(v.canDecode())) || (a && !(await jobRead(a.canDecode()))))
           throw Error('请换用能播放的 H.264 / AAC 视频。');
-        checked.set(x.file, await v.computeDuration());
+        checked.set(x.file, await jobRead(v.computeDuration()));
         input.dispose();
         input = null;
       }
@@ -184,9 +221,9 @@ async function makeMP4(list, total, tail, name) {
         source: new M.BlobSource(musicFiles[key]),
       });
       extraInputs.add(src);
-      const audio = await src.getPrimaryAudioTrack();
-      if (!audio || !(await audio.canDecode())) throw Error('无法读取' + cueLabels[key]);
-      const duration = await audio.computeDuration();
+      const audio = await jobRead(src.getPrimaryAudioTrack());
+      if (!audio || !(await jobRead(audio.canDecode()))) throw Error('无法读取' + cueLabels[key]);
+      const duration = await jobRead(audio.computeDuration());
       const end = musicDuration(cue, n / FPS, duration);
       if (!(end > 0) || cue.end > duration + 0.05)
         throw Error(cueLabels[key] + '选段超出文件时长。');
@@ -204,9 +241,12 @@ async function makeMP4(list, total, tail, name) {
       );
     }
     step = '创建文件';
-    if (disk) writer = await disk.createWritable();
+    if (disk) {
+      writer = await jobRead(disk.createWritable(), (late) => late.abort().catch(() => {}));
+      jobWrites = new AbortController();
+    }
     const target = writer
-      ? new M.StreamTarget(new WritableStream({ write: (chunk) => writer.write(chunk) }), {
+      ? new M.StreamTarget(movieStream(writer, jobWrites.signal), {
           chunked: true,
           chunkSize: 2 ** 21,
         })
@@ -252,8 +292,8 @@ async function makeMP4(list, total, tail, name) {
       step = '合成视频';
       let desc = 'B' + x.r;
       input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(x.file) });
-      const v = await input.getPrimaryVideoTrack(),
-        a = await input.getPrimaryAudioTrack();
+      const v = await jobRead(input.getPrimaryVideoTrack()),
+        a = await jobRead(input.getPrimaryAudioTrack());
       const sink = new M.VideoSampleSink(v);
       function* times() {
         for (let f = 0; f < x.n; f++)
@@ -275,6 +315,7 @@ async function makeMP4(list, total, tail, name) {
         plate,
         turn = null;
       let f = 0,
+        paintedTime = NaN,
         seen = false;
       const lead = x.lead?.n || 0;
       const blend = lead ? Math.min(15, Math.floor(x.steps[0].clip.n / 3)) : 0;
@@ -321,7 +362,7 @@ async function makeMP4(list, total, tail, name) {
           }
           outgoing = copySheet(screen);
         }
-        for await (const sample of sink.samplesAtTimestamps(times())) {
+        for await (const sample of movieSamples(sink, times())) {
           try {
             checkStop();
             if (x.steps[nextStep]?.offset === f) {
@@ -345,9 +386,15 @@ async function makeMP4(list, total, tail, name) {
               ctx.fillStyle = 'black';
               ctx.fillRect(0, 0, 1920, 1080);
               ctx.drawImage(plate, 0, 0);
+              paintedTime = NaN;
             }
             if (sample) {
-              paintFootage(ctx, sample, x.h);
+              // 60 fps often requests the same decoded frame several times.
+              // Keep only its timestamp. The progress strip is outside the
+              // aperture and a turn or lead-in resets the canvas above.
+              if (paintedTime !== sample.timestamp || !Number.isFinite(sample.timestamp))
+                paintFootage(ctx, sample, x.h);
+              paintedTime = sample.timestamp;
               seen = true;
             } else if (!seen) throw Error('起点没有视频画面，请稍微后移。');
           } finally {
@@ -417,7 +464,14 @@ async function makeMP4(list, total, tail, name) {
     $('status').textContent = result;
     msg(result);
   } catch (e) {
-    if (writer) await writer.abort().catch(() => {});
+    jobWrites?.abort();
+    if (writer) {
+      // WritableStream queues abort behind an in-flight write. Once cancelled,
+      // this writer will never be closed. Let the browser discard its temporary
+      // data without blocking edits or a new export on that same stalled write.
+      const discard = writer.abort().catch(() => {});
+      if (!abort) await discard;
+    }
     if (outputFile?.state === 'started') await outputFile.cancel().catch(() => {});
     if (abort) {
       $('status').textContent = '已取消导出。';
@@ -443,6 +497,7 @@ async function makeMP4(list, total, tail, name) {
     $('expNote').hidden = false;
     $('expNote').textContent = '也可查看「帮助 → 备用合成器」。';
   } finally {
+    jobWrites = null;
     for (const extra of extraInputs) extra.dispose();
     input?.dispose();
     $('cancel').disabled = false;

@@ -6,6 +6,10 @@ const sections = {
   message: ['', '', '写给观众的话'],
 };
 function readEnding(data) {
+  if (data != null && (typeof data !== 'object' || Array.isArray(data)))
+    throw Error('片尾设置格式有误');
+  const cues = data?.cues ?? {};
+  if (typeof cues !== 'object' || Array.isArray(cues)) throw Error('音乐选段格式有误');
   const result = { enabled: data?.enabled === true };
   for (const key of [...Object.keys(sections), 'audio']) {
     const s = data?.[key] ?? '';
@@ -14,9 +18,14 @@ function readEnding(data) {
   }
   result.cues = {};
   for (const key of ['intro', 'replay', 'ending']) {
-    if (data?.cues?.[key]) result.cues[key] = readCue(data.cues[key]);
+    const raw = cues[key] ?? (key === 'ending' && result.audio ? { name: result.audio } : null);
+    if (raw == null) continue;
+    try {
+      result.cues[key] = readMusic(raw, key);
+    } catch (error) {
+      throw Error(cueLabels[key] + ' · ' + error.message);
+    }
   }
-  if (result.audio && !result.cues.ending) result.cues.ending = readCue({ name: result.audio });
   result.audio = result.cues.ending?.name || '';
   return result;
 }

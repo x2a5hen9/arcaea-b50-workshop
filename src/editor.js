@@ -12,7 +12,7 @@ function songProgress(r) {
       !positioned(p) || p.end > duration + 0.01 || !validClip({ p, n: clipFrames(p.start, p.end) }),
   );
   if (cut >= 0) return ['trim', cut];
-  const note = pages.findIndex((p) => !p.text.trim() || layoutNote(p).lines.length > 11);
+  const note = pages.findIndex((p) => !p.text.trim() || noteLineCount(p) > 11);
   return note >= 0 ? ['review', note] : ['done', 0];
 }
 const progressLabels = { missing: '缺视频', trim: '待选段', review: '待点评', done: '已完成' };
@@ -185,10 +185,45 @@ function pick(btn, input, fn) {
       }
   };
 }
-$('cancel').onclick = () => (abort = true);
+// Only one modal job can own an outstanding media read at a time.
+let stopJobRead = null,
+  jobWrites = null;
+// Do not wait for a blocked decoder on Cancel. Discard delayed results
+// even if a newer job has already started.
+function jobRead(pending, releaseLate) {
+  return new Promise((resolve, reject) => {
+    const stop = () => {
+      stopJobRead = null;
+      reject(new DOMException('已取消', 'AbortError'));
+    };
+    stopJobRead = stop;
+    if (abort) stop();
+    pending.then(
+      (value) => {
+        if (stopJobRead !== stop) {
+          releaseLate?.(value);
+          return;
+        }
+        stopJobRead = null;
+        resolve(value);
+      },
+      (error) => {
+        if (stopJobRead === stop) stopJobRead = null;
+        reject(error);
+      },
+    );
+  });
+}
+function cancelJob() {
+  if ($('cancel').disabled) return;
+  abort = true;
+  stopJobRead?.();
+  jobWrites?.abort();
+}
+$('cancel').onclick = cancelJob;
 $('job').oncancel = (e) => {
   e.preventDefault();
-  if (!$('cancel').disabled) abort = true;
+  cancelJob();
 };
 function studio() {
   $('board').multiple = false;

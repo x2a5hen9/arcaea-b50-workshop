@@ -113,7 +113,7 @@ function screenMedia(s, source, frame, prime = false) {
     el.muted = true;
     el.preload = 'auto';
     el.src = URL.createObjectURL(source.file);
-    s.pool.set(source, (entry = { el, aim: null, since: performance.now() }));
+    s.pool.set(source, (entry = { el, aim: null, waitSince: null }));
     if (source.key === 'chart' && $('balance').checked) void audioProfile(source.file);
   }
   const { el } = entry;
@@ -129,24 +129,37 @@ function screenMedia(s, source, frame, prime = false) {
     (jump || (!prime && !el.seeking && Math.abs(el.currentTime - time) > 0.18))
   ) {
     if (!el.seeking || entry.aim !== time) {
-      if (Math.abs(el.currentTime - time) > 0.001) {
-        el.currentTime = time;
-        entry.since = performance.now();
-      }
+      if (s.seek && entry.aim !== time) entry.waitSince = null;
+      if (Math.abs(el.currentTime - time) > 0.001) el.currentTime = time;
       entry.aim = time;
     }
   }
-  if (prime) return null;
+  // Only continuous buffering of active media consumes the timeout. Time
+  // spent preloading, playing normally or paused on a ready frame is free.
+  if (prime) {
+    entry.waitSince = null;
+    return null;
+  }
   if (el.readyState < 2 || el.seeking) {
-    if (performance.now() - entry.since > 6000) {
+    const now = performance.now();
+    entry.waitSince ??= now;
+    if (now - entry.waitSince > 6000) {
       s.problem = '读取超时';
       return null;
     }
     s.wait = true;
     return null;
   }
+  entry.waitSince = null;
   if (at >= el.duration && source.key !== 'show' && !source.cue) s.problem = '超出视频时长';
   return el;
+}
+function releaseScene(source, el, keep) {
+  releaseMedia(el);
+  // A discontinuous cut can use the same File from a different source object.
+  if (source.key !== 'chart' || waveFile === source.file) return;
+  for (const next of keep) if (next?.file === source.file) return;
+  releaseProfile(source.file);
 }
 function pauseScreen(s) {
   for (const { el } of s.pool.values()) el.pause();
@@ -211,7 +224,7 @@ function screenFrame(s, now) {
   if (local < screenTransition(prev, item)) keep.add(prev?.picture);
   for (const [source, { el }] of s.pool) {
     if (!keep.has(source)) {
-      releaseMedia(el);
+      releaseScene(source, el, keep);
       s.pool.delete(source);
     } else if (!active.has(source)) el.pause();
   }
@@ -311,7 +324,7 @@ function stopScreen() {
   if (!s) return;
   screening = null;
   cancelAnimationFrame(s.raf);
-  for (const { el } of s.pool.values()) releaseMedia(el);
+  for (const [source, { el }] of s.pool) releaseScene(source, el, []);
   s.pool.clear();
   s.ctx.clearRect(0, 0, 1920, 1080);
 }

@@ -1,10 +1,11 @@
 """Use real browser file handles and synthetic media, with only the picker stubbed."""
+import argparse
 from pathlib import Path
 from subprocess import check_output
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
-from browser_env import ROOT, launch, address
+from browser_env import ROOT, launch, address, use_opus
 
 
 def profile_test(p, folder):
@@ -105,8 +106,10 @@ def profile_test(p, folder):
     print('OK: local handles, copy, prompt, modified source, missing audio, renamed file')
 
 
-def batch_test(p, entry, folder):
+def batch_test(p, entry, folder, opus=False):
     p.goto(address(entry))
+    if opus:
+        use_opus(p)
     p.click('#demo')
     js, wait = p.evaluate, p.wait_for_function
     p.set_input_files('#media',folder/'scene.mp4')
@@ -167,6 +170,9 @@ def batch_test(p, entry, folder):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--opus', action='store_true', help='use Opus on this test page only')
+    args = parser.parse_args()
     with TemporaryDirectory() as tmp, sync_playwright() as driver:
         folder=Path(tmp)
         (folder/'other').mkdir()
@@ -183,7 +189,7 @@ if __name__ == '__main__':
             page.on('pageerror',lambda e:errors.append(str(e)))
             page.on('dialog',lambda d:d.accept())
             if entry:
-                batch_test(page,entry,folder)
+                batch_test(page,entry,folder,args.opus)
             else:
                 profile_test(page,folder)
             page.close()

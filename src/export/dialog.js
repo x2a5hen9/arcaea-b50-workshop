@@ -124,7 +124,7 @@ function planUI(mode = 'allClips') {
       jumpTo(x, x.p.start == null ? 'seek' : 'clipOut'),
     );
   }
-  const overflow = list.find((x) => layoutNote(tracks[x.r - 1].pages[x.j]).lines.length > 11);
+  const overflow = list.find((x) => noteLineCount(tracks[x.r - 1].pages[x.j]) > 11);
   if (overflow) {
     const label = 'B' + overflow.r + ' 第 ' + (overflow.j + 1) + ' 页';
     return prompt(label + '的点评超过 11 行', '去修改点评', () => jumpTo(overflow, 'review'));
@@ -154,7 +154,7 @@ function planUI(mode = 'allClips') {
   const fileLabel = single
     ? 'B' + rank + '-第' + (pg + 1) + '页'
     : range
-      ? 'B' + firstRank + (firstRank === lastRank ? '' : '-B' + lastRank) + (cut ? '-衔接' : '')
+      ? 'B' + firstRank + (firstRank === lastRank ? '-选曲' : '-B' + lastRank) + (cut ? '-衔接' : '')
       : 'B50-逐曲分析';
   const title = single
     ? clockText(total / 60)

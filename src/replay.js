@@ -26,22 +26,57 @@ function packReplay() {
   const { enabled, speed, stamp, items } = replay;
   return { enabled, speed, stamp, items: items.map(({ stamp, src }) => ({ stamp, src })) };
 }
-async function replayItem(src, stamp) {
-  if (typeof src !== 'string' || src.length > 1450000 || !src.startsWith('data:image/webp;base64,'))
-    throw Error('历史分表图片无效');
-  const sheet = await decode(src);
-  if (sheet.width !== 1700 || sheet.height !== 1000) throw Error('历史分表尺寸有误');
+function validReplaySource(src) {
+  return typeof src === 'string' && src.length <= 1450000 && src.startsWith('data:image/webp;base64,');
+}
+function validateReplay(raw) {
+  if (raw == null) return;
+  if (!Array.isArray(raw.items) || raw.items.length > maxBoards) throw Error('历史分表数量有误');
+  for (const [i, item] of raw.items.entries()) {
+    const label = '第 ' + (i + 1) + ' 张历史分表';
+    if (!validReplaySource(item?.src)) throw Error(label + '图片无效');
+    checkImageSize(item.src, 1700, 1000, label);
+  }
+}
+function replayScanner() {
   const c = document.createElement('canvas');
   c.width = 1700;
   c.height = 1000;
-  c.getContext('2d').drawImage(sheet, 0, 0);
-  return { sheet, src, stamp: safeStamp(stamp), prints: chartPrints(c) };
+  return c.getContext('2d', { willReadFrequently: true });
 }
-async function unpackReplay(raw) {
+async function replayItem(src, stamp, scanner, inJob = false) {
+  if (!validReplaySource(src)) throw Error('历史分表图片无效');
+  const sheet = await decode(src, inJob);
+  if (sheet.width !== 1700 || sheet.height !== 1000) throw Error('历史分表尺寸有误');
+  const ctx = scanner || replayScanner();
+  // Transparent pixels must not inherit the previous board.
+  ctx.clearRect(0, 0, 1700, 1000);
+  ctx.drawImage(sheet, 0, 0);
+  return { sheet, src, stamp: safeStamp(stamp), prints: chartPrints(ctx.canvas) };
+}
+async function unpackReplay(raw, revision) {
   const next = blankReplay(raw?.stamp);
   if (raw == null) return next;
-  if (!Array.isArray(raw.items) || raw.items.length > maxBoards) throw Error('历史分表数量有误');
-  for (const item of raw.items) next.items.push(await replayItem(item.src, item.stamp));
+  const scanner = raw.items.length ? replayScanner() : null;
+  // Decode pairs concurrently, keeping order and bounding outstanding work.
+  // Drawing and reading a decoded board is synchronous on the shared scanner.
+  for (let i = 0; i < raw.items.length; i += 2) {
+    if (revision !== importRevision || busy) return;
+    const batch = raw.items.slice(i, i + 2).map(async (item, offset) => {
+      try {
+        return await replayItem(item.src, item.stamp, scanner);
+      } catch (error) {
+        const reason = error.name === 'EncodingError' ? '图片无法读取' : error.message;
+        throw Error('第 ' + (i + offset + 1) + ' 张历史分表 · ' + reason);
+      }
+    });
+    const results = await Promise.allSettled(batch);
+    if (revision !== importRevision || busy) return;
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+      next.items.push(result.value);
+    }
+  }
   next.enabled = raw.enabled === true && !!next.items.length;
   if ([1.5, 2.5, 4].includes(raw.speed)) next.speed = raw.speed;
   return next;
@@ -209,12 +244,16 @@ function sameBoard(a, b) {
     );
   });
 }
-async function loadOldBoard(file) {
-  const im = await decodeBoard(file);
-  const a = createAtlas(im, boardFormat(im.width, im.height));
+async function loadOldBoard(file, scanner) {
+  const im = await decodeBoard(file, true);
+  // This batch is sequential. After WebP encoding the same scratch canvas
+  // can scan the compressed sheet, without retaining a canvas per input.
+  const a = createAtlas(im, boardFormat(im.width, im.height), scanner);
+  const stamp = readStamp(im);
+  im.removeAttribute('src');
   let src = a.toDataURL('image/webp', 0.92);
   if (src.length > 1450000) src = a.toDataURL('image/webp', 0.78);
-  const item = await replayItem(src, readStamp(im));
+  const item = await replayItem(src, stamp, scanner, true);
   if (
     !item.stamp.date &&
     !item.stamp.ptt &&
@@ -227,7 +266,8 @@ async function addBoards(files, fresh = false) {
   if (!files.length || busy || (!fresh && !atlas)) return;
   if (fresh && files.length > maxBoards + 1) throw Error('最多选择 ' + (maxBoards + 1) + ' 张分表');
   importRevision++;
-  const sources = new Map();
+  const sources = new Map(),
+    scanner = replayScanner();
   const job = $('job'),
     heading = job.querySelector('h2'),
     old = heading.textContent;
@@ -251,7 +291,7 @@ async function addBoards(files, fresh = false) {
         break;
       }
       try {
-        const item = await loadOldBoard(file);
+        const item = await loadOldBoard(file, scanner);
         const existing = known.find((b) => sameBoard(item, b));
         if (existing) {
           if (existing.sheet === atlas) current = item.stamp;
@@ -280,7 +320,7 @@ async function addBoards(files, fresh = false) {
         !confirm('部分时间缺失或相同。用「' + source.name + '」作最后一张？')
       )
         return;
-      const im = await decodeBoard(source);
+      const im = await decodeBoard(source, true);
       if (abort) return;
       pending.splice(pending.indexOf(last), 1);
       await startBoard(im, pending);

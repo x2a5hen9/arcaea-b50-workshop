@@ -81,6 +81,11 @@ async function unpackLook(raw) {
       !/^data:image\/(png|webp);base64,/.test(data)
     )
       throw Error('外观图片无效');
+    checkImageSize(data, w, h, '外观图片');
+  }
+  for (const [slot, [w, h]] of Object.entries(imageSlots)) {
+    const data = raw[slot];
+    if (data == null) continue;
     const im = await decode(data);
     if (im.width !== w || im.height !== h) throw Error('外观图片尺寸不符');
     result[slot] = im;

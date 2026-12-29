@@ -1,22 +1,25 @@
 """Render a short synthetic film and check the actual video frames and audio."""
 from array import array
+import argparse
 from pathlib import Path
 from subprocess import check_output
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
-from browser_env import address, launch
+from browser_env import address, launch, use_opus
 
 
 def ffmpeg(*args):
     return check_output(['ffmpeg', '-v', 'error', *args])
 
 
-def check(page, entry, folder):
+def check(page, entry, folder, opus=False):
     page.set_default_timeout(8000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.goto(address(entry))
+    if opus:
+        use_opus(page)
     page.click('#demo')
     js, wait = page.evaluate, page.wait_for_function
     js("Object.defineProperty(window,'showSaveFilePicker',{value:undefined,configurable:true})")
@@ -130,6 +133,9 @@ def check(page, entry, folder):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--opus', action='store_true', help='use Opus on this test page only')
+    args = parser.parse_args()
     with TemporaryDirectory() as tmp, sync_playwright() as driver:
         folder = Path(tmp)
         ffmpeg('-f','lavfi','-i','color=black:s=320x180:r=30:d=3','-f','lavfi','-i',
@@ -139,6 +145,6 @@ if __name__ == '__main__':
         browser = launch(driver)
         for entry in ['src/index.html', 'dist/B50模板工坊.html']:
             page = browser.new_page(viewport=dict(width=1440, height=900))
-            check(page, entry, folder)
+            check(page, entry, folder, args.opus)
             page.close()
         browser.close()

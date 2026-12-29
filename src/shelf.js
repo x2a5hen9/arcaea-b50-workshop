@@ -24,19 +24,96 @@ function entryFor(data, id, name) {
     count: data.tracks.filter((t) => t.pages.some(positioned)).length,
   };
 }
+// A damaged body must not block other drafts or be deleted during repair.
+function recoverDraftEntry(data, id) {
+  if (
+    data?.format !== 'b50-overlay-v1' ||
+    !Array.isArray(data.tracks) ||
+    data.tracks.length !== 50 ||
+    !data.tracks.every((t) =>
+      Array.isArray(t?.pages) && t.pages.length >= 1 && t.pages.length <= 20 &&
+      t.pages.every((p) => typeof p?.text === 'string'),
+    )
+  )
+    return null;
+  const name = id === 'legacy' ? '上次编辑' : '找回的工程';
+  try {
+    const entry = entryFor(data, id, id === 'legacy' ? name : projectLabel(data) || name);
+    entry.when = 0;
+    return entry;
+  } catch {
+    return null;
+  }
+}
 async function shelf(action, id = currentDraft, value) {
   const db = draftConnection || (await draftDB);
   if (!db) throw Error('无法访问本地工程');
   const indexKey = 'recent:' + draftKey;
+  const latestKey = ['latest', draftKey];
   const fileKey = (key) => (key === 'legacy' ? draftKey : ['project', draftKey, key]);
-  const write = action !== 'list' && action !== 'get';
+  const write = action !== 'get';
   return new Promise((resolve, reject) => {
     const tx = db.transaction('drafts', write ? 'readwrite' : 'readonly');
     const store = tx.objectStore('drafts');
     let result;
     tx.oncomplete = () => resolve(result);
     tx.onabort = () => reject(tx.error || Error('本地工程未保存'));
-    function change(index) {
+    // Unloading pages cannot rely on get().onsuccess. Queue the snapshot and
+    // its own index row synchronously, without overwriting other tabs' rows.
+    if (action === 'put') {
+      try {
+        const entry = entryFor(value, id);
+        try {
+          store.put(value, fileKey(id));
+        } catch (error) {
+          if (!value.localCues || error.name !== 'DataCloneError') throw error;
+          const { localCues, ...plain } = value;
+          store.put(plain, fileKey(id));
+        }
+        store.put(entry, ['edit', draftKey, id]);
+        // Commit order determines Continue, even with a coarse or adjusted clock.
+        store.put(id, latestKey);
+        tx.commit?.();
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
+      return;
+    }
+
+    // Merge only metadata. One pending row per project, compacted atomically
+    // with list/rename/copy/visit/delete. Old names and v0.8 records survive.
+    const range = IDBKeyRange.bound(['edit', draftKey], ['edit', draftKey, []]);
+    const edits = store.getAll(range);
+    const editKeys = store.getAllKeys(range);
+    const latest = store.get(latestKey);
+    function validEdits(ids) {
+      return edits.result.filter((row, i) =>
+        typeof row?.id === 'string' &&
+        typeof row.name === 'string' &&
+        editKeys.result[i].length === 3 &&
+        editKeys.result[i][2] === row.id &&
+        (!ids || ids.has(row.id)),
+      );
+    }
+    function change(index, updates = validEdits()) {
+      if (updates.length) {
+        const names = new Map(index.rows.map((row) => [row.id, row.name]));
+        const ids = new Set(updates.map((row) => row.id));
+        for (const row of updates) row.name = names.get(row.id) || row.name;
+        updates.sort((a, b) => {
+          if (a.id === latest.result) return -1;
+          if (b.id === latest.result) return 1;
+          return b.when - a.when;
+        });
+        index.rows = updates.concat(index.rows.filter((row) => !ids.has(row.id)));
+        index.last = updates[0].id;
+      }
+      if (write && edits.result.length) {
+        store.delete(range);
+        store.delete(latestKey);
+        if (action === 'list') store.put(index, indexKey);
+      }
       const { rows } = index;
       const key = id || index.last;
       const row = rows.find((x) => x.id === key);
@@ -51,19 +128,7 @@ async function shelf(action, id = currentDraft, value) {
           };
         return;
       }
-      if (action === 'put') {
-        const entry = entryFor(value, key, row?.name);
-        index.rows = [entry, ...rows.filter((x) => x.id !== key)];
-        index.last = key;
-        try {
-          store.put(value, fileKey(key));
-        } catch (error) {
-          // Browsers without persistent file handles must still save all edits.
-          if (!value.localCues || error.name !== 'DataCloneError') throw error;
-          const { localCues, ...plain } = value;
-          store.put(plain, fileKey(key));
-        }
-      } else if (!row) {
+      if (!row) {
         tx.abort();
         return;
       } else if (action === 'copy') {
@@ -96,14 +161,45 @@ async function shelf(action, id = currentDraft, value) {
       store.put(index, indexKey);
     }
     store.get(indexKey).onsuccess = (e) => {
-      if (e.target.result) return change(e.target.result);
-      // v0.8 stored a single project directly under the path. Leave its data
-      // in place, and index it lazily alongside the first new project.
-      store.get(draftKey).onsuccess = (old) => {
-        const data = old.target.result;
-        const original = data?.tracks ? entryFor(data, 'legacy', '上次编辑') : null;
-        if (original) original.when = 0;
-        change({ rows: original ? [original] : [], last: original?.id || null });
+      const raw = e.target.result;
+      const rows = Array.isArray(raw?.rows) ? raw.rows : [];
+      const index = { rows, last: raw?.last || null };
+      if (action !== 'list' && raw) return change(index);
+
+      // Scan keys, not project images. Only read unindexed bodies, one at a
+      // time. A v0.8 draft lives directly under the path, never under an ID.
+      const keys = IDBKeyRange.bound(['project', draftKey], ['project', draftKey, []]);
+      const legacy = store.count(draftKey);
+      store.getAllKeys(keys).onsuccess = (event) => {
+        const ids = new Set();
+        if (legacy.result) ids.add('legacy');
+        for (const key of event.target.result)
+          if (key.length === 3 && typeof key[2] === 'string' && key[2] !== 'legacy') ids.add(key[2]);
+        const missing = new Set(ids);
+        index.rows = rows.filter((row) => typeof row?.name === 'string' && missing.delete(row.id));
+        if (!ids.has(index.last)) index.last = null;
+        const updates = validEdits(ids);
+        for (const row of updates) missing.delete(row.id);
+        const pending = missing.values();
+        let repaired = index.rows.length !== rows.length || index.last !== raw?.last;
+        function recover() {
+          const { value: id, done } = pending.next();
+          if (done) {
+            if (repaired && write && !edits.result.length && (raw || index.rows.length))
+              store.put(index, indexKey);
+            return change(index, updates);
+          }
+          store.get(fileKey(id)).onsuccess = (body) => {
+            const entry = recoverDraftEntry(body.target.result, id);
+            if (entry) {
+              index.rows.push(entry);
+              if (!raw && id === 'legacy') index.last = id;
+              repaired = true;
+            }
+            recover();
+          };
+        }
+        recover();
       };
     };
   });

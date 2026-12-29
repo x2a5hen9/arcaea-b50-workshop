@@ -90,54 +90,84 @@ function sample(r, x, y) {
   text("09'920'000", x + 206, y + 119, 64, '#1b2132');
   text('FUTURE   10.9     /     PTT   12.7000', x + 210, y + 166, 24, '#665883');
 }
-// Measure a page once, including bold runs. Playback and export checks reuse that layout.
-const noteCache = new WeakMap();
-function layoutNote(page, size = 32) {
-  const s = page.text;
+// A project-wide check needs line counts, not a retained glyph array for
+// every page. Both paths use the same wrapping and font selection.
+const noteCache = new WeakMap(),
+  lineCounts = new WeakMap();
+function noteLineCount(page) {
   const saved = noteCache.get(page);
-  if (saved?.s === s) return saved;
-  let lines = [[]],
+  if (saved?.s === page.text) return saved.lines.length;
+  const cached = lineCounts.get(page);
+  if (cached?.s === page.text) return cached.count;
+  const count = measureNote(page.text, 32, false);
+  lineCounts.set(page, { s: page.text, count });
+  return count;
+}
+function layoutNote(page) {
+  const saved = noteCache.get(page);
+  if (saved?.s === page.text) return saved;
+  const layout = measureNote(page.text, 32, true);
+  noteCache.set(page, layout);
+  lineCounts.delete(page);
+  return layout;
+}
+function measureNote(s, size, full) {
+  const lines = full ? [[]] : null,
+    normal = new Map(),
+    bold = new Map(),
+    limit = size === 32 ? 9 : size === 30 ? 10 : Infinity;
+  let width = 0,
+    count = 1;
+  function newline() {
+    count++;
+    if (full) lines.push([]);
     width = 0;
+  }
   // Keep source offsets at legal page cuts in the smallest layout. Canvas widths
   // alone cannot tell us where a styled span starts or ends in the editor.
   const cuts = [];
   let offset = 0;
   for (const part of s.split(/(\*\*[^*\n]+\*\*)/g)) {
     const b = part.startsWith('**') && part.endsWith('**') && part.length > 4;
-    font(size, b, readingFace);
+    const widths = b ? bold : normal;
+    function advance(ch) {
+      if (!widths.has(ch)) {
+        font(size, b, readingFace);
+        widths.set(ch, g.measureText(ch).width);
+      }
+      return widths.get(ch);
+    }
     const raw = b ? part.slice(2, -2) : part;
     const begin = offset,
       end = offset + part.length;
     if (b) offset += 2;
     function cut(priority) {
-      if (size !== 28) return;
+      if (!full || size !== 28) return;
       const at = b && offset === begin + 2 ? begin : b && offset === end - 2 ? end : offset;
-      cuts.push({ at, line: lines.length, bold: b && at > begin && at < end, priority });
+      cuts.push({ at, line: count, bold: b && at > begin && at < end, priority });
     }
     for (const token of raw.match(/[A-Za-z0-9]+(?:[.:'_-][A-Za-z0-9]+)*|[\s\S]/gu) || []) {
+      if (count > limit) return measureNote(s, size - 2, full);
       if (token.length > 1 && width > 0) {
-        const word = Array.from(token).reduce((sum, ch) => sum + g.measureText(ch).width, 0);
+        const word = Array.from(token).reduce((sum, ch) => sum + advance(ch), 0);
         if (word <= 550 && width + word > 550) {
           cut(0);
-          lines.push([]);
-          width = 0;
+          newline();
         }
       }
       for (const ch of token) {
         if (ch === '\n') {
           cut(2);
           offset++;
-          lines.push([]);
-          width = 0;
+          newline();
           continue;
         }
-        const w = g.measureText(ch).width;
+        const w = advance(ch);
         if ((width + w > 550 && !/[，。！？、；：）”]/.test(ch)) || width + w > 580) {
           cut(0);
-          lines.push([]);
-          width = 0;
+          newline();
         }
-        lines.at(-1).push([ch, width, b]);
+        if (full) lines.at(-1).push([ch, width, b]);
         width += w;
         offset += ch.length;
         if (/[。！？；!?]/.test(ch)) cut(1);
@@ -145,11 +175,8 @@ function layoutNote(page, size = 32) {
     }
     offset = end;
   }
-  if (lines.length > 9 && size === 32) return layoutNote(page, 30);
-  if (lines.length > 10 && size === 30) return layoutNote(page, 28);
-  const layout = { s, lines, size, cuts };
-  noteCache.set(page, layout);
-  return layout;
+  if (count > limit) return measureNote(s, size - 2, full);
+  return full ? { s, lines, size, cuts } : count;
 }
 function note(page, ink, accent) {
   const { lines, size } = layoutNote(page);

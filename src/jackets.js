@@ -25,7 +25,7 @@ function syncArt() {
   $('artLabel').textContent = 'B' + r + '　' + (full ? '更换曲绘' : '选曲绘') + '（可多选）';
   $('resetArt').hidden = !full;
 }
-async function restoreJackets(list, fresh) {
+function validateJackets(list) {
   for (const [i, t] of list.entries()) {
     if (t.cover == null) continue;
     const label = 'B' + (i + 1) + ' · ';
@@ -35,10 +35,19 @@ async function restoreJackets(list, fresh) {
       !t.cover.startsWith('data:image/webp;base64,')
     )
       throw Error(label + '曲绘格式有误');
+    checkImageSize(t.cover, 768, 768, label + '曲绘');
+  }
+}
+async function restoreJackets(list, fresh, revision) {
+  for (const [i, t] of list.entries()) {
+    if (revision !== importRevision || busy) return;
+    if (t.cover == null) continue;
+    const label = 'B' + (i + 1) + ' · ';
     let img;
     try {
       img = await decode(t.cover);
     } catch {
+      if (revision !== importRevision || busy) return;
       throw Error(label + '曲绘无法读取');
     }
     if (img.width !== 768 || img.height !== 768) throw Error(label + '曲绘尺寸有误');
@@ -46,12 +55,12 @@ async function restoreJackets(list, fresh) {
     jackets.set(fresh[i], img);
   }
 }
-async function readArt(file) {
+async function readArt(file, inJob = false) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 32000000)
     throw Error('请用 32 MB 内的图片');
   const url = URL.createObjectURL(file);
   try {
-    const src = await decode(url);
+    const src = await decode(url, inJob);
     const w = src.width,
       h = src.height;
     const result = Math.abs(w / h - 2360 / 1640) < 0.003;
@@ -68,7 +77,7 @@ async function readArt(file) {
     if (data.length > 640000) data = c.toDataURL('image/webp', 0.74);
     if (data.length > 640000 || !data.startsWith('data:image/webp;base64,'))
       throw Error('曲绘过大，请换一张图');
-    return { data, img: await decode(data) };
+    return { data, img: await decode(data, inJob) };
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -118,7 +127,7 @@ async function batchArt(files) {
     for (const [r, file] of group) {
       $('jobInfo').textContent = 'B' + r + '　' + file.name;
       try {
-        pending.set(tracks[r - 1], await readArt(file));
+        pending.set(tracks[r - 1], await readArt(file, true));
       } catch {
         skipped.push(r);
       }

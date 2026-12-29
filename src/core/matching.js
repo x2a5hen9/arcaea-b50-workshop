@@ -89,8 +89,12 @@ function chartKey(m) {
   const key = titleKey(m.name);
   return key && m.difficulty ? key + '/' + m.difficulty : '';
 }
+// Default exports may be saved next to the originals. Ignore them only in
+// automatic matching, never in the manual picker. Mirror 视频合成器.py.
+const workshopMovie =
+  /^(?:B[1-9]\d?-(?:第\d{1,2}页|选曲|B[1-9]\d?(?:-衔接)?)|B50-(?:逐曲分析|分表回溯|片尾|(?:试片|逐曲)-\d{8}-\d{6}-\d{6}))(?: ?\(\d+\))?\.mp4$/i;
 function matchLibrary(tracks, files, ranked = new Set(files.map(fileKey)), pins = new Map()) {
-  const videos = files.filter(isVideo).map(videoInfo);
+  const videos = files.filter((file) => isVideo(file) && !workshopMovie.test(file.name)).map(videoInfo);
   const titles = new Set(tracks.map((t) => titleKey(t.meta.name)).filter(Boolean));
   const results = tracks.map(({ meta: m }, i) => {
     const r = i + 1,

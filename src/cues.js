@@ -21,6 +21,12 @@ function readCue(raw, show = false) {
   }
   return { name, start, end, rise, fall };
 }
+function readMusic(raw, key) {
+  const cue = readCue(raw);
+  if (key === 'intro' && cue.end !== null && cue.end - cue.start > 60)
+    throw Error('片头最长 60 秒。');
+  return cue;
+}
 function musicDuration(cue, limit, fileDuration = Infinity) {
   return Math.min(limit, Math.min(cue.end ?? Infinity, fileDuration) - cue.start);
 }
@@ -211,17 +217,14 @@ function editedCue() {
     const { file, show } = cueSession;
     const num = (id, fallback) =>
       $(id).value === '' && !$(id).validity.badInput ? fallback : $(id).valueAsNumber;
-    const cue = readCue(
-      {
-        name: file.name,
-        start: num('cueIn', 0),
-        end: num('cueOut', null),
-        rise: num('cueRise', 0),
-        fall: num('cueFall', 0),
-      },
-      show,
-    );
-    if (cueSession.key === 'intro' && cue.end - cue.start > 60) throw Error('片头最长 60 秒。');
+    const raw = {
+      name: file.name,
+      start: num('cueIn', 0),
+      end: num('cueOut', null),
+      rise: num('cueRise', 0),
+      fall: num('cueFall', 0),
+    };
+    const cue = show ? readCue(raw, true) : readMusic(raw, cueSession.key);
     if (cue.start >= cuePlayer.duration || cue.end > cuePlayer.duration + 0.001)
       throw Error('所选时间超出文件时长。');
     return cue;

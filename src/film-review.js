@@ -41,7 +41,7 @@ function filmIssues(plan) {
       } else if (p.end > durations.get(file) + 0.03) {
         add('stop', label, '终点超出视频', visit('clipOut'));
       }
-      const lines = layoutNote(p).lines.length;
+      const lines = noteLineCount(p);
       if (lines > 11) add('stop', label, '点评超出 ' + (lines - 11) + ' 行', visit('review'));
       else if (validClip(clip) && readingTooFast(p))
         add(

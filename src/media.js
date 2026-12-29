@@ -1,5 +1,6 @@
 'use strict';
-let looping = false;
+let looping = false,
+  nextPreviewAudio = null;
 let stopAt = null,
   playingAll = false,
   waitingForSong = false;
@@ -20,6 +21,8 @@ function previewButton() {
   btn.textContent = playingAll ? '■ 停止连播' : '▶ 从这里连播';
 }
 function cancelPreview() {
+  if (nextPreviewAudio && nextPreviewAudio !== waveFile) releaseProfile(nextPreviewAudio);
+  nextPreviewAudio = null;
   looping = false;
   $('loopPage').setAttribute('aria-pressed', 'false');
   stopEnding();
@@ -106,13 +109,19 @@ function playSequenceClip(clip, prev = null) {
     return;
   }
   const scene = lead.n ? titleScene(lead, prev != null ? copySheet(C) : null) : null;
+  // go() cancels the old preview. Hand the pending scan to loadWave()
+  // when we actually reach that song, instead of disposing and restarting it.
+  if (nextPreviewAudio === clip.file) nextPreviewAudio = null;
   if (rank !== clip.r || pg !== clip.j) go(clip.r, clip.j);
   pendingTitle = scene;
   playingAll = true;
   // The next volume is usually ready by the time the current song ends.
   if ($('balance').checked) {
     const next = previewClips().find((x) => x.r < rank);
-    if (next) void audioProfile(next.file);
+    if (next) {
+      nextPreviewAudio = next.file;
+      void audioProfile(next.file);
+    }
   }
   previewButton();
   if (video.readyState < 1) {
@@ -346,12 +355,19 @@ $('remove').onclick = () => {
   showMovie();
   sync();
 };
+// A File is an immutable snapshot. Never reuse results by name, or skip
+// the first-frame check on a manual replacement.
+const detectedRatios = new WeakMap();
 function detect(file, checkFrame = false) {
+  if (!checkFrame && detectedRatios.has(file)) return Promise.resolve(detectedRatios.get(file));
   return new Promise((resolve) => {
     const el = document.createElement('video'),
       url = URL.createObjectURL(file);
     let frameRequest;
+    const stop = () => finish(null);
     const finish = (result) => {
+      if (stopJobRead === stop) stopJobRead = null;
+      if (result != null && durations.has(file)) detectedRatios.set(file, result);
       clearTimeout(timeout);
       if (frameRequest != null) el.cancelVideoFrameCallback(frameRequest);
       el.onloadedmetadata = el.onseeked = el.onerror = null;
@@ -362,6 +378,7 @@ function detect(file, checkFrame = false) {
     };
     // An empty ratio is valid for e.g. square video. Keep failures distinct.
     const timeout = setTimeout(() => finish(undefined), 2500);
+    if (busy && !checkFrame) stopJobRead = stop;
     el.onloadedmetadata = () => {
       if (Number.isFinite(el.duration)) durations.set(file, el.duration);
       if (!el.videoWidth || !el.videoHeight) finish(null);

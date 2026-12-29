@@ -105,7 +105,7 @@ $('batch').onclick = async () => {
     return;
   }
   for (let r = 50; r >= 1; r--) {
-    const j = tracks[r - 1].pages.findIndex((page) => layoutNote(page).lines.length > 11);
+    const j = tracks[r - 1].pages.findIndex((page) => noteLineCount(page) > 11);
     if (j < 0) continue;
     jumpTo({ r, j }, 'review');
     msg('B' + r + ' 第 ' + (j + 1) + ' 页超过 11 行，请先分页。');
@@ -118,7 +118,7 @@ $('batch').onclick = async () => {
   const zip = packer(),
     total = tracks.reduce((a, t) => a + t.pages.length, 0);
   let done = 0,
-    csv = '\uFEFF序号,排名,页码,叠图,画幅,宽,高,中心X,中心Y,原片起点秒,原片终点秒,点评高度\r\n';
+    csv = '\uFEFF序号,排名,页码,叠图,画幅,宽,高,中心X,中心Y,原片起点秒,原片终点秒,点评高度,页进度\r\n';
   $('progress').max = total;
   $('progress').value = 0;
   $('job').showModal();
@@ -153,6 +153,7 @@ $('batch').onclick = async () => {
             p.start ?? '',
             p.end ?? '',
             row.rating || row.date ? 532 : 642,
+            1,
           ].join(',') + '\r\n';
         $('progress').value = done;
         await new Promise((resolve) => setTimeout(resolve, 0));
