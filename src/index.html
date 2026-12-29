@@ -13,8 +13,9 @@
       <button id="helpBtn" class="plain">帮助</button>
       <button id="change" class="editOnly plain">换分表</button
       ><button class="editOnly" id="openAgain">打开工程</button>
-      <button id="save" class="editOnly" title="下载工程文件，不含音视频">保存工程</button
-      ><button id="export" class="editOnly main">导出</button>
+      <button id="save" class="editOnly" title="下载工程文件，不含音视频">保存工程</button>
+      <button id="previewPart" class="editOnly" hidden>▶ 片段预览</button>
+      <button id="export" class="editOnly main">导出</button>
       <input
         type="file"
         accept="image/png,image/jpeg,image/webp"
@@ -460,18 +461,41 @@
     <dialog id="screening" aria-label="全片预览">
       <form method="dialog" class="row">
         <select id="sceneList" aria-label="跳到片段"></select>
-        <span class="sp"></span
-        ><button type="button" class="slim plain" id="sceneEdit">去编辑</button>
+        <div id="rangeScenes" hidden>
+          从<select id="sceneFrom" aria-label="起始片段"></select>
+          到<select id="sceneTo" aria-label="结束片段"></select>
+        </div>
+        <span class="sp"></span>
+        <button type="button" class="slim" id="screenMode">选片段</button>
+        <button type="button" class="slim plain" id="sceneEdit">去编辑</button>
         <button class="plain slim" aria-label="关闭">✕</button>
       </form>
       <div id="screenBox">
         <canvas width="1920" height="1080" id="screenCanvas" aria-label="成片画面"></canvas>
         <span id="screenHint" role="status" hidden></span>
       </div>
-      <input type="range" min="0" step="1" id="filmSeek" aria-label="成片进度" />
+      <div id="filmTrack">
+        <input type="range" min="0" step="1" id="filmSeek" aria-label="成片进度" />
+        <div id="rangeBand" hidden>
+          <input id="rangeLeft" type="range" step="1" aria-label="拖动预览起点" />
+          <input id="rangeRight" type="range" step="1" aria-label="拖动预览终点" />
+        </div>
+      </div>
       <div class="row" id="filmControls">
         <button class="main slim" id="filmPlay" title="空格">暂停</button>
         <span id="filmClock"></span><span class="sp"></span>
+        <div id="rangeTimes" hidden>
+          <div>
+            <button id="rangeMarkIn" title="设为起点 (I)">起点</button>
+            <input id="rangeIn" aria-label="预览起点" title="成片时间，分:秒或秒数" />
+          </div>
+          <div>
+            <button id="rangeMarkOut" title="设为终点 (O)">终点</button>
+            <input id="rangeOut" aria-label="预览终点" title="成片时间，分:秒或秒数" />
+          </div>
+          <button class="slim plain" id="rangeReset" title="恢复所选片段的完整时长">重置</button>
+        </div>
+        <button class="slim" id="rangeLoop" aria-pressed="false" hidden>↻ 循环</button>
         <button class="slim" id="cutBack" title="从切点前两秒试看">‹ 上个切点</button>
         <button class="slim" id="cutNext" title="从切点前两秒试看">下个切点 ›</button>
         <button class="plain slim" id="filmMute">静音</button>
@@ -690,6 +714,7 @@
       </details>
       <details>
         <summary>选段与翻页</summary>
+        <p>「片段预览」可跨曲试看。选好首尾片段，拖两端微调，或按 I / O 标记。只影响本次预览。</p>
         <p>「自动选段」优先选取声音持续活跃的片段。</p>
         <p>「全片时间轴」可预览、检查和复制时间目录。预览时空格暂停，暂停后用 ← / → 逐帧看。</p>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
@@ -792,6 +817,7 @@
     <script src="assembly.js"></script>
     <script src="film-review.js"></script>
     <script src="screening.js"></script>
+    <script src="preview-range.js"></script>
     <script src="main.js"></script>
   </body>
 </html>

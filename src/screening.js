@@ -196,12 +196,15 @@ function screenCut(s, item, local) {
   s.blend = screenTransition(prev, item);
   s.previous = null;
   if (local < s.blend) {
-    const snap = copySheet(s.ctx.canvas);
     // After a jump, rebuild the outgoing side of the fold at its real endpoint.
-    if (s.last !== item.offset - 1) {
-      const media =
-        prev.picture === item.picture ? null : screenMedia(s, prev.picture, item.offset - 1);
-      if (s.wait) return;
+    const rebuild = s.last !== item.offset - 1;
+    const media =
+      rebuild && prev.picture !== item.picture
+        ? screenMedia(s, prev.picture, item.offset - 1)
+        : null;
+    if (s.wait) return;
+    const snap = copySheet(s.ctx.canvas);
+    if (rebuild) {
       paintScreen(snap.getContext('2d'), prev, screenLayer(s.plan, prev, null), prev.n - 1, media);
     }
     s.previous = snap;
@@ -214,10 +217,11 @@ function screenTime(f) {
 }
 function screenFrame(s, now) {
   if (s !== screening || !$('screening').open) return;
-  const last = s.plan.frames - 1;
+  const last = (s.range?.end ?? s.plan.frames) - 1;
   if (s.playing && !s.seek && !s.wait) {
-    s.position = Math.min(last, s.position + (Math.max(0, now - s.then) * FPS) / 1000);
-    s.frame = Math.floor(s.position);
+    s.position += (Math.max(0, now - s.then) * FPS) / 1000;
+    if (s.range?.loop && s.position >= s.range.end) return screenSeek(s.range.start);
+    s.frame = Math.min(last, Math.floor(s.position));
   }
   s.then = now;
   s.wait = false;
@@ -226,7 +230,8 @@ function screenFrame(s, now) {
   const local = s.frame - item.offset;
   const prev = s.items[item.index - 1],
     next = s.items[item.index + 1];
-  const warm = s.playing && next && item.n - local <= FPS * 1.5 ? next : null;
+  const warm =
+    s.playing && next && next.offset <= last && item.n - local <= FPS * 1.5 ? next : null;
   const active = new Set([item.audio, item.picture]);
   const keep = new Set([...active, warm?.audio, warm?.picture]);
   if (local < screenTransition(prev, item)) keep.add(prev?.picture);
@@ -250,7 +255,7 @@ function screenFrame(s, now) {
   if (s.wait) {
     pauseScreen(s);
   } else {
-    if (s.frame === last) s.playing = false;
+    if (s.frame === last && !s.range?.loop) s.playing = false;
     if (item.kind === 'clip' && layoutNote(item.clip.p).lines.length > 11)
       s.problem = '点评超出 11 行';
     if (s.frame !== s.last || s.seek) drawScreen(s, item, picture);
@@ -265,7 +270,8 @@ function screenFrame(s, now) {
   if (hint.textContent !== message) hint.textContent = message;
   hint.hidden = !message;
   $('filmSeek').value = s.frame;
-  $('filmClock').textContent = screenTime(s.frame) + ' / ' + screenTime(s.plan.frames);
+  $('filmClock').textContent =
+    screenTime(s.frame) + (s.range ? '' : ' / ' + screenTime(s.plan.frames));
   if ($('sceneList').selectedIndex !== item.index) $('sceneList').selectedIndex = item.index;
   const label = s.playing ? '暂停' : s.frame === last ? '重播' : '播放';
   if ($('filmPlay').textContent !== label) $('filmPlay').textContent = label;
@@ -279,14 +285,18 @@ function screenSeek(frame) {
   const s = screening;
   pauseScreen(s);
   s.target = null;
-  s.frame = s.position = Math.min(s.plan.frames - 1, Math.max(0, Math.round(frame)));
+  s.frame = s.position = Math.min(
+    (s.range?.end ?? s.plan.frames) - 1,
+    Math.max(s.range?.start ?? 0, Math.round(frame)),
+  );
   s.seek = true;
   s.then = performance.now();
   drawSoon(s);
 }
 function screenToggle() {
   const s = screening;
-  if (!s.playing && s.frame === s.plan.frames - 1) screenSeek(0);
+  if (!s.playing && s.frame === (s.range?.end ?? s.plan.frames) - 1)
+    screenSeek(s.range?.start ?? 0);
   s.playing = !s.playing;
   s.then = performance.now();
   if (!s.playing) pauseScreen(s);
@@ -336,7 +346,7 @@ function stopScreen() {
   s.pool.clear();
   s.ctx.clearRect(0, 0, 1920, 1080);
 }
-function screenFilm(plan) {
+function screenFilm(plan, initialScene = null) {
   const items = screeningPlan(plan);
   const list = $('sceneList');
   list.replaceChildren();
@@ -356,14 +366,12 @@ function screenFilm(plan) {
     last: -1,
     readyAt: now,
   };
-  $('filmSeek').max = plan.frames - 1;
-  $('filmSeek').value = 0;
-  $('cutBack').hidden = $('cutNext').hidden = items.length < 2;
+  setPreviewMode(initialScene);
   $('screenHint').hidden = true;
   $('filmMute').textContent = screening.muted ? '取消静音' : '静音';
   $('screening').showModal();
   $('filmPlay').focus({ preventScroll: true });
-  screenSeek(0);
+  screenSeek(screening.range?.start ?? 0);
 }
 $('screening').onclose = () => {
   if (!$('screening').open) stopScreen();
@@ -380,11 +388,24 @@ $('filmMute').onclick = () => {
   drawSoon(screening);
 };
 $('screening').onkeydown = (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.target === $('sceneList')) return;
+  if (
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.isComposing ||
+    e.target.matches('select, #rangeTimes input')
+  )
+    return;
+  if (screening.range && ['i', 'o'].includes(e.key.toLowerCase())) {
+    e.preventDefault();
+    markPreview(e.key.toLowerCase() === 'i');
+    return;
+  }
   if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat) screenToggle();
   } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if (e.target.closest('#rangeBand')) return;
     e.preventDefault();
     const step = screening.playing ? 5 * FPS : e.shiftKey ? FPS : 1;
     screenSeek(screening.frame + (e.key === 'ArrowLeft' ? -step : step));
