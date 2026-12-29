@@ -14,6 +14,24 @@ def media(folder):
                       '-c:v','libx264','-c:a','aac',folder/(name+'.mp4')])
 
 
+def check_player_layout(p):
+    for width,height in [(1366,768),(640,360),(390,660),(1920,1080),(1366,768)]:
+        p.set_viewport_size(dict(width=width,height=height))
+        bounds=p.evaluate("""()=>{
+          const d=$('screening'), box=d.getBoundingClientRect();
+          const top=$('sceneList').getBoundingClientRect();
+          const image=$('screenCanvas').getBoundingClientRect();
+          const controls=$('filmControls').getBoundingClientRect();
+          return [
+            d.scrollTop===0 && d.scrollHeight<=d.clientHeight && d.scrollWidth<=d.clientWidth,
+            box.top>=0 && top.top>=box.top && top.bottom<=image.top,
+            image.height>100 && image.bottom<=controls.top,
+            controls.bottom<=box.bottom && box.bottom<=innerHeight,
+          ]
+        }""")
+        assert all(bounds),(width,height,bounds)
+
+
 def check(p,entry,folder):
     errors=[]
     p.set_default_timeout(7000)
@@ -43,7 +61,6 @@ def check(p,entry,folder):
       }}));
       musicFiles.intro=musicFiles.ending=f;
       sync();
-      window.original=JSON.stringify(projectData());
     }""")
     p.click('#overview')
     assert js('filmPlan().frames')==1158
@@ -58,11 +75,20 @@ def check(p,entry,folder):
         p.click('#saveDirectory')
     assert out.value.path().read_text('utf-8-sig')==p.input_value('#directoryContent')
     p.keyboard.press('Escape')
+    p.keyboard.press('Escape')
+    js("""()=>{
+      ending.cues.ending.end=2;
+      sync();
+      window.original=JSON.stringify(projectData());
+    }""")
+    p.click('#overview')
+    assert js('filmIssues(filmPlan()).map(i=>[i.level,i.label])')==[['quiet','片尾音乐']]
     p.click('#watchFilm')
     wait("screening?.item?.kind==='intro' && screening.frame>3")
     p.keyboard.press('Space')
     wait('!screening.playing')
     assert js("screening.pool.get(screening.item.audio).el.paused")
+    check_player_layout(p)
     assert js("""()=>{
       const s=screening, a=s.items;
       return a[0].audio.key==='intro' && a[1].audio.start>.59 &&
@@ -103,8 +129,31 @@ def check(p,entry,folder):
     assert pixel()[2]>215,pixel()
     jump(918)
     assert pixel()[2]>215,pixel()
+    # The four-second credits have one second of music. Let the playhead
+    # cross the cutoff, then seek in silence and back into the audible part.
+    jump(948)
+    js("""()=>{
+      const s=screening;
+      window.creditMusic=s.pool.get(s.item.audio).el;
+      window.lateSeeks=[];
+      creditMusic.addEventListener('seeking',()=>{
+        if(s.frame>=978) lateSeeks.push(s.frame)
+      });
+      screenToggle()
+    }""")
+    wait('screening.last>=1020 && !screening.wait')
+    assert js('creditMusic.paused')
+    js('()=>{if(screening.playing) screenToggle()}')
+    jump(1104)
+    assert js('lateSeeks')==[],js('lateSeeks')
+    jump(933)
+    assert abs(js('creditMusic.currentTime')-1.25)<.04
+    js('screenToggle()')
+    wait('!creditMusic.paused && creditMusic.volume>0 && creditMusic.currentTime>1.28')
+    js('screenToggle()')
     jump(1157)
     assert max(pixel())<4
+    assert p.inner_text('#filmClock')=='00:19.28 / 00:19.30'
     p.click('#filmPlay')
     wait("screening.playing && screening.frame>0 && screening.frame<100")
     p.click('#cutNext')

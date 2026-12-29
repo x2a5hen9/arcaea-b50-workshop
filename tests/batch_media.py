@@ -37,8 +37,10 @@ def measure(tab, root):
     }""")
     results=[]
     for selector, files in [('#folder',root/'first'),('#movies',sorted(root.glob('*.mp4')))]:
-        tab.evaluate("window.startedAt=performance.now();window.probes=0")
+        tab.evaluate("window.startedAt=performance.now();window.probes=0;delete window.batchTask")
         tab.set_input_files(selector,files)
+        # Chrome can finish enumerating a directory after set_input_files returns.
+        tab.wait_for_function("'batchTask' in window")
         tab.evaluate('batchTask')
         result=tab.evaluate('[movies.size,probes,Math.round(performance.now()-startedAt)]')
         print(selector,'[matched, metadata reads, ms]',result)

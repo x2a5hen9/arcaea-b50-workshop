@@ -107,6 +107,16 @@ function drawScreen(s, item, media) {
 function screenMedia(s, source, frame, prime = false) {
   if (!source?.file) return null;
   let entry = s.pool.get(source);
+  const at = source.start + (frame - source.offset) / FPS;
+  // A title or credits page may outlast its music. Leave the decoder idle
+  // in the silent tail, but keep it available for a seek back into the cue.
+  if (source.cue && at >= Math.min(source.cue.end ?? Infinity, entry?.el.duration || Infinity)) {
+    if (entry) {
+      if (!entry.el.paused) entry.el.pause();
+      entry.waitSince = null;
+    }
+    return null;
+  }
   if (!entry) {
     const el = document.createElement(source.cue ? 'audio' : 'video');
     el.playsInline = true;
@@ -121,7 +131,6 @@ function screenMedia(s, source, frame, prime = false) {
     if (!prime) s.problem = '无法播放' + (cueLabels[source.key] || '谱面视频');
     return null;
   }
-  const at = source.start + (frame - source.offset) / FPS;
   const time = Math.max(0, Math.min(at, (el.duration || Infinity) - 0.001));
   const jump = s.seek || entry.aim === null;
   if (
@@ -168,11 +177,10 @@ function playScreenMedia(s, source, el) {
   if (!el) return;
   const local = (s.frame - source.offset) / FPS;
   const time = source.start + local;
-  const end = source.cue?.end ?? el.duration;
   const audible = source.key !== 'show' && !s.muted;
   el.muted = !audible;
   if (audible) el.volume = screenGain(source, s.frame, el.duration);
-  if (!s.playing || time < 0 || time >= end || time >= el.duration) {
+  if (!s.playing || time < 0 || time >= el.duration) {
     el.pause();
     return;
   }
@@ -257,7 +265,7 @@ function screenFrame(s, now) {
   if (hint.textContent !== message) hint.textContent = message;
   hint.hidden = !message;
   $('filmSeek').value = s.frame;
-  $('filmClock').textContent = screenTime(s.frame) + ' / ' + filmTime(s.plan.frames);
+  $('filmClock').textContent = screenTime(s.frame) + ' / ' + screenTime(s.plan.frames);
   if ($('sceneList').selectedIndex !== item.index) $('sceneList').selectedIndex = item.index;
   const label = s.playing ? '暂停' : s.frame === last ? '重播' : '播放';
   if ($('filmPlay').textContent !== label) $('filmPlay').textContent = label;
@@ -354,7 +362,7 @@ function screenFilm(plan) {
   $('screenHint').hidden = true;
   $('filmMute').textContent = screening.muted ? '取消静音' : '静音';
   $('screening').showModal();
-  $('filmPlay').focus();
+  $('filmPlay').focus({ preventScroll: true });
   screenSeek(0);
 }
 $('screening').onclose = () => {
