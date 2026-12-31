@@ -146,9 +146,11 @@ async function* showSamples(M, frames, { file, duration, start }) {
 function makeMP4(list, total, tail, name) {
   return encodeMovie({ list, total, tail, name });
 }
-async function encodeMovie({ total, name, list = [], tail = null, excerpt = null }) {
+async function encodeMovie({ total, name, list = [], tail = null, excerpt = null, recover = false }) {
   const M = Mediabunny;
   let writer = null,
+    slot = null,
+    resume = null,
     outputFile = null,
     active = null,
     input = null,
@@ -157,7 +159,8 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
     disk = null;
   const job = $('job'),
     title = job.querySelector('h2'),
-    old = title.textContent;
+    old = title.textContent,
+    oldCancel = $('cancel').textContent;
   const progress = $('progress'),
     info = $('jobInfo');
   busy = true;
@@ -246,6 +249,15 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
         false,
       );
     }
+    if (recover && !excerpt) {
+      step = '核对导出进度';
+      info.textContent = '核对工程和原视频…';
+      slot = await prepareRecovery(list, total);
+      checkStop();
+      if (!slot) title.textContent = '正在导出 · 本次不存进度';
+      else if (slot.changed) title.textContent = '工程或素材有变 · 重新导出';
+      else if (slot.frames) title.textContent = '正在续导 · 已存 ' + clockText(slot.frames / FPS);
+    }
     step = '创建文件';
     if (disk) {
       writer = await jobRead(disk.createWritable(), (late) => late.abort().catch(() => {}));
@@ -262,7 +274,8 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
     screen.width = 1920;
     screen.height = 1080;
     const ctx = screen.getContext('2d', { alpha: false });
-    const pictures = new M.CanvasSource(screen, {
+    if (slot) resume = new RecoverablePictures(M, ctx, slot);
+    const pictures = resume?.track ?? new M.CanvasSource(screen, {
       codec: 'avc',
       bitrate: 10000000,
       keyFrameInterval: 2,
@@ -280,14 +293,27 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
         checkStop();
         step = excerpt ? '合成片段' : active ? '合成视频' : '合成片尾';
       }
-      await jobRead(pictures.add(frames / FPS, 1 / FPS, { keyFrame }));
+      if (resume) await resume.add(frames, keyFrame);
+      else await jobRead(pictures.add(frames / FPS, 1 / FPS, { keyFrame }));
       frames++;
 
       if (performance.now() - last > 120) {
+        if (resume?.saved) $('cancel').textContent = '停止并保留进度';
+        if (resume?.failed) title.textContent = '正在导出 · 无法继续暂存';
         progress.value = frames;
         info.textContent = desc + '　·　' + Math.floor((frames / total) * 100) + '%';
         await new Promise((r) => setTimeout(r, 0));
         last = performance.now();
+      }
+    }
+    async function reusePictures(audio, n, desc) {
+      try {
+        for (let i = 0; i < n; i++) {
+          checkStop();
+          await emitFrame(audio, i, '复用画面 · ' + desc);
+        }
+      } finally {
+        await audio.return();
       }
     }
     if (excerpt) {
@@ -320,6 +346,16 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
       const introAudio = frames === 0 ? customIntro : 0;
       const soundRun = introAudio ? { ...x, lead: { n: x.lead.n - introAudio } } : x;
       const audio = soundBlocks(M, a, soundRun, true, true);
+      const lead = x.lead?.n || 0;
+      if (resume && await resume.begin(lead + x.n)) {
+        if (introAudio) await reusePictures(musicStream('intro', introAudio), introAudio, '片头');
+        await reusePictures(audio, lead + x.n - introAudio, desc);
+        pageIndex += x.steps.length;
+        await resume.finish();
+        input.dispose();
+        input = null;
+        continue;
+      }
       const y = 560 - x.h / 2;
       let nextStep = 0,
         plate,
@@ -327,7 +363,6 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
       let f = 0,
         paintedTime = NaN,
         seen = false;
-      const lead = x.lead?.n || 0;
       const blend = lead ? Math.min(15, Math.floor(x.steps[0].clip.n / 3)) : 0;
       let outgoing = null,
         runFrame = 0;
@@ -435,6 +470,7 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
         await audio.return();
       }
       if (f !== x.n) throw Error('原视频帧数不足，请检查选段。');
+      await resume?.finish();
       input.dispose();
       input = null;
     }
@@ -442,9 +478,14 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
     checkStop();
     if (tail) {
       step = '合成片尾';
-      const scene = endingScene(tail, copySheet(screen));
+      const cached = resume && await resume.begin(tail.n);
+      const scene = cached ? null : endingScene(tail, copySheet(screen));
       for (const { key, offset, n } of parts) {
         const audio = musicStream(key, n);
+        if (cached) {
+          await reusePictures(audio, n, '片尾');
+          continue;
+        }
         try {
           for (let i = 0; i < n; i++) {
             checkStop();
@@ -455,6 +496,7 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
           await audio.return();
         }
       }
+      await resume?.finish();
     }
     if (frames !== total) throw Error('导出帧数与时间轴不符，请检查选段。');
     step = '保存文件';
@@ -470,6 +512,11 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
       await writer.close();
       writer = null;
     } else download(new Blob([target.buffer], { type: 'video/mp4' }), name);
+    if (slot) {
+      await dropRecovery(slot.db).catch(() => {});
+      slot.release();
+      slot = null;
+    }
     const result = '已导出 ' + (disk?.name || name) + '　·　' + clockText(total / FPS);
     $('status').textContent = result;
     if (excerpt) return '已导出 · ' + clockText(total / FPS);
@@ -481,6 +528,7 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
     // on ordinary errors, but let Cancel release the UI even mid-cleanup.
     // No path here commits the temporary file, even if a close failed.
     const cleanup = [];
+    if (resume) cleanup.push(resume.cancel());
     if (writer) cleanup.push(writer.abort());
     if (outputFile?.state === 'started') cleanup.push(outputFile.cancel());
     if (cleanup.length) {
@@ -488,10 +536,12 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
       const discarded = Promise.allSettled(cleanup);
       if (!abort) await jobRead(discarded).catch(() => {});
     }
+    const saved = resume?.saved || slot?.frames;
+    const retained = saved ? '已保留 ' + clockText(saved / FPS) + '，可继续导出。' : '';
     if (abort) {
-      $('status').textContent = '已取消导出。';
+      $('status').textContent = '已取消导出。' + retained;
       if (excerpt) return '已取消导出。';
-      msg('已取消导出。');
+      msg($('status').textContent);
       return;
     }
     console.error(step, e);
@@ -512,12 +562,20 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
     $('makeMovie').textContent = '返回编辑';
     $('makeMovie').onclick = () => $('exports').close();
     $('expNote').hidden = false;
-    $('expNote').textContent = '也可查看「帮助 → 备用合成器」。';
+    $('resumeRow').hidden = true;
+    $('expNote').textContent = retained || '也可查看「帮助 → 备用合成器」。';
   } finally {
+    if (slot) {
+      // Queue cleanup before releasing the lock. Do not wait for a hung disk
+      // on cancellation. Later transactions are ordered after this trim.
+      void discardStaging(slot.db).catch(() => {});
+      slot.release();
+    }
     jobWrites = null;
     for (const extra of extraInputs) extra.dispose();
     input?.dispose();
     $('cancel').disabled = false;
+    $('cancel').textContent = oldCancel;
     busy = false;
     if (job.open) job.close();
     title.textContent = old;

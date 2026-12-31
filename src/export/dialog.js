@@ -35,6 +35,7 @@ function checkReviews(single, from, to) {
   box.querySelector('summary').textContent = links.childElementCount + ' 页点评还没选好片段';
 }
 function planUI(mode = 'allClips') {
+  const exportUI = resetRecoveryUI(mode);
   const single = mode === 'thisClip',
     range = mode === 'someClips';
   const from = range ? Number($('rankFrom').value) : 50;
@@ -169,10 +170,12 @@ function planUI(mode = 'allClips') {
     return prompt('浏览器不支持直接导出，请用桌面版 Chrome 或 Edge。', '查看备用合成器', () =>
       $('more').click(),
     );
+  const recoverable = mode === 'allClips' && (tail || pageRuns(list).length > 1);
   prompt(
     title,
     '导出 MP4',
-    () => makeMP4(list, total, tail, fileLabel + '.mp4'),
+    () => encodeMovie({ list, total, tail, name: fileLabel + '.mp4',
+      recover: !!recoverable && $('resumeOn').checked }),
     '1080p · 60 帧 · 保留原声' +
       (list[0].lead?.intro ? ' · 片头' : '') +
       (list.some((x) => x.lead?.show) ? ' · 曲前演出' : '') +
@@ -184,6 +187,7 @@ function planUI(mode = 'allClips') {
         ? ' · 仅导出已选片段'
         : ''),
   );
+  if (recoverable) showRecoveryOption(exportUI, list, total);
 }
 $('export').onclick = () => {
   cancelPreview();

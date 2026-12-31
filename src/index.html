@@ -746,6 +746,14 @@
         <summary></summary>
         <div class="row"></div>
       </details>
+      <div class="row" id="resumeRow" hidden>
+        <label id="resumeOption" title="仅保留最近一次整片进度，成功后清除。临时空间约为一份视频。">
+          <input type="checkbox" id="resumeOn" checked />中断后可续导
+        </label>
+        <span class="sp"></span>
+        <span id="resumeState" role="status"></span>
+        <button class="slim plain" id="clearResume" hidden>清除进度</button>
+      </div>
       <button class="out main" id="makeMovie"></button>
       <small id="expNote"></small>
       <button class="plain slim" id="exportLinks" hidden>批量找回演出和音乐</button>
@@ -817,6 +825,7 @@
       <details>
         <summary>导出视频</summary>
         <p>「整片」从 B50 到 B1 导出已选片段。「选曲」可导出一首或连续多首，选两首可单独看衔接。</p>
+        <p>多段整片中断后，重开同一工程、配好原素材，再点导出。仅保留最近一次进度，完成后自动清除。</p>
       </details>
       <details id="mp4">
         <summary>备用合成器</summary>
@@ -890,6 +899,8 @@
     <script src="folder.js"></script>
     <script src="cue-links.js"></script>
     <script src="export/images.js"></script>
+    <script src="export/recovery.js"></script>
+    <script src="export/packets.js"></script>
     <script src="export/movie.js"></script>
     <script src="export/dialog.js"></script>
     <script src="assembly.js"></script>

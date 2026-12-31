@@ -61,6 +61,10 @@ Ctrl + Z 撤销，Ctrl + Y 或 Ctrl + Shift + Z 重做。保留最近 80 步选�
 
 「导出 → 选曲」默认导出当前曲的所有已选片段。改起止排名可导出连续多首，保留曲间的章节转场，省略片头和片尾。选中两首有片段的曲目时，勾选「只看衔接」可截取前一首末尾和后一首开头各 3 秒，片段不足时取实际长度。
 
+「导出 → 整片」有多段时默认勾选「中断后可续导」。中断后，用原浏览器打开同一份工坊，恢复工程并连回原素材，点「继续导出 MP4」。已完成的连续片段会复用画面，未完的一段重新渲染，音轨从头合成。改过工程内容、视频或工坊版本会重新导出。
+
+每个工坊路径只留一份进度，临时空间约为一份成片。成功导出后自动清除，也可点「清除进度」。取消勾选可直接导出并保留旧进度。浏览器存储不可用时正常导出，不再暂存。工程 JSON 不含导出进度。
+
 若出现「工程保存失败」，保留页面并重试。下载后可在新标签页打开 JSON，核对最新点评和成绩卡。导出叠图 ZIP 时可将起止同时留空。已填写的片段按 60 fps 取整后应为 6 至 108000 帧，清单终点不超过 24 小时。
 
 「最近工程」可切换、改名、复制或删除本地草稿。新分表和打开后编辑过的工程各自保存。首页点「继续上次编辑」恢复上次的草稿。旧版草稿仍可读取。若列表索引损坏，工坊会在同一路径下查找仍有正文的草稿。找回的条目可能缺少自定义名称或编辑时间。
@@ -142,6 +146,7 @@ Ctrl + Z 撤销，Ctrl + Y 或 Ctrl + Shift + Z 重做。保留最近 80 步选�
 | 点评校对与预览标记 | [proof.js](src/proof.js)、[marks.js](src/marks.js) |
 | 逐曲编辑、播放与选段 | [editor.js](src/editor.js)、[media.js](src/media.js)、[trim.js](src/trim.js) |
 | 导出选项、叠图、MP4、片段 | [dialog.js](src/export/dialog.js)、[images.js](src/export/images.js)、[movie.js](src/export/movie.js)、[excerpt.js](src/export/excerpt.js) |
+| 整片续导、画面暂存 | [recovery.js](src/export/recovery.js)、[packets.js](src/export/packets.js) |
 | 备用合成器 | [视频合成器.py](视频合成器.py)，需要 Tk 和 FFmpeg |
 
 ### 新增一个分表格式
@@ -182,6 +187,7 @@ python -B tests/reconnect.py
 | `python -B tests/draft_reconnect.py` | 草稿连接中断或首次打开失败后，再次输入并从首页恢复 |
 | `python -B tests/backup_retry.py` | 成绩卡编码失败时保留编辑，重试后实际下载、重开并核对草稿 |
 | `python -B tests/encoder_cancel.py` | 9 个编码或清理等待点，取消后立即同名重试，释放旧任务后复查成片 |
+| `python -B tests/export_recovery.py` | 导出时关页、取消、保存失败重试、素材变化、缓存不足，对照画面和整条音轨 |
 | `python -B tests/zip_ranges.py` | 末页时长和清单时间上限、空页、临界 6 帧的实际 ZIP 与备用合成器预检 |
 | `python -B tests/batch_media.py` | 48 首后追加 2 首、自动选段、取消后重试与同名换片 |
 | `python -B tests/replay_project.py` | 60 张历史分表、1000 页、损坏末图与过期导入 |

@@ -693,6 +693,10 @@ dialog details {
 #exports .out {
   width: 100%;
 }
+#resumeRow { margin:0 0 12px; gap:6px; font-size:13px; color:#b8e7dc; }
+#resumeOption { display:flex; align-items:center; gap:6px; cursor:pointer; }
+#resumeOption input { margin:0; accent-color:#c8afff; }
+#clearResume { font-size:13px; padding:3px 5px; }
 #exports small,
 #retry {
   display: block;
