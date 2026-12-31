@@ -9,6 +9,14 @@ function pastVideoEnd(end, duration) {
 function cutWindow(at, frames) {
   return { start: Math.max(0, at - 2 * FPS), end: Math.min(frames, at + 2 * FPS) };
 }
+// Cuts are numbered by the incoming scene. Never treat the start of the
+// whole film as a cut, even while its first scene is still playing.
+function nearestCut(items, frame) {
+  const next = items.findIndex((i) => i.offset > frame);
+  if (next < 0) return items.length - 1;
+  if (next <= 1) return 1;
+  return items[next].offset - frame <= frame - items[next - 1].offset ? next : next - 1;
+}
 // The review player skips only the gaps between these half-open intervals.
 function cutWindows(items, frames) {
   const windows = [];

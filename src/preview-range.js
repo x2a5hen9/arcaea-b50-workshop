@@ -11,18 +11,21 @@ function previewTiming(items) {
   );
 }
 
+function transitionRange(s, index) {
+  const { start, end } = cutWindow(s.items[index].offset, s.plan.frames);
+  const first = s.items.findIndex((i) => i.offset + i.n > start);
+  const last = s.items.findLastIndex((i) => i.offset < end);
+  return { first, last, start, end, loop: false };
+}
+
 function rememberPreview(s, editItem) {
   let range = s.range;
+  let returnCut = s.returnCut;
   if (!range && editItem && s.items.length > 1) {
-    // Recheck the nearest transition without replaying the entire review.
-    const cut = s.items.slice(1).reduce((a, b) =>
-      Math.abs(a.offset - s.frame) <= Math.abs(b.offset - s.frame) ? a : b,
-    );
-    const { start, end } = cutWindow(cut.offset, s.plan.frames);
-    if (s.frame < start || s.frame >= end) return previewBookmarks.delete(tracks);
-    const first = s.items.findIndex((i) => i.offset + i.n > start);
-    const last = s.items.findLastIndex((i) => i.offset < end);
-    range = { first, last, start, end, loop: false };
+    const cut = currentCut(s);
+    range = transitionRange(s, cut);
+    if (s.frame < range.start || s.frame >= range.end) return previewBookmarks.delete(tracks);
+    if (s.review) returnCut = cut;
   }
   if (!range) {
     if (editItem) previewBookmarks.delete(tracks);
@@ -38,7 +41,7 @@ function rememberPreview(s, editItem) {
     return;
   }
   previewBookmarks.set(tracks, {
-    r, j, first, last, start, end, loop, timing: previewTiming(s.items),
+    r, j, first, last, start, end, loop, returnCut, timing: previewTiming(s.items),
   });
 }
 
@@ -68,12 +71,13 @@ function setPreviewMode(index, saved = null) {
   const part = index !== null;
   endCutReview(s);
   s.range = null;
+  s.returnCut = saved?.returnCut;
   $('screening').setAttribute('aria-label', part ? '片段预览' : '全片预览');
   $('sceneList').hidden = part;
   $('cutControls').hidden = part || s.items.length < 2;
   for (const id of ['rangeScenes', 'rangeBand', 'rangeTimes', 'rangeLoop', 'rangeMovie'])
     $(id).hidden = !part;
-  $('screenMode').textContent = part ? '看全片' : '选片段';
+  $('screenMode').textContent = s.returnCut ? '返回连看' : part ? '看全片' : '选片段';
   if (!part) {
     $('filmSeek').min = 0;
     $('filmSeek').max = s.plan.frames - 1;
@@ -157,6 +161,8 @@ function changePreviewScene(left, index) {
     r = s.range;
   const first = left ? index : Math.min(r.first, index);
   const last = left ? Math.max(index, r.last) : index;
+  s.returnCut = null;
+  $('screenMode').textContent = '看全片';
   setPreviewScenes(first, last, true);
   s.playing = false;
   screenSeek(s.range.start);
@@ -165,9 +171,20 @@ function changePreviewScene(left, index) {
 
 $('screenMode').onclick = () => {
   const s = screening;
-  const index = s.items.findIndex((item) => s.frame < item.offset + item.n);
-  setPreviewMode(s.range ? null : index);
-  screenSeek(s.frame);
+  if (s.review) {
+    const returnCut = currentCut(s);
+    setPreviewMode(returnCut, { ...transitionRange(s, returnCut), returnCut });
+    resumeScreen(s);
+    screenSeek(s.range.start);
+  } else if (s.returnCut) {
+    const index = s.returnCut;
+    setPreviewMode(null);
+    startCutReview(s, index);
+  } else {
+    const index = s.items.findIndex((item) => s.frame < item.offset + item.n);
+    setPreviewMode(s.range ? null : index);
+    screenSeek(s.frame);
+  }
   $('filmPlay').focus({ preventScroll: true });
 };
 $('sceneFrom').onchange = (e) => changePreviewScene(true, e.target.selectedIndex);

@@ -248,7 +248,7 @@ function screenPosition(s, now) {
   return Math.max(s.position, actual);
 }
 function screenFrame(s, now) {
-  if (s !== screening || !$('screening').open) return;
+  if (s !== screening || !$('screening').open || s.note) return;
   const last = screenEnd(s) - 1;
   if (s.playing && !s.seek && !s.wait) {
     s.position = screenPosition(s, now);
@@ -323,9 +323,17 @@ function screenFrame(s, now) {
   if (!s.wait) s.readyAt = now;
   if (hint.textContent !== message) hint.textContent = message;
   hint.hidden = !message;
+  $('filmEditNote').disabled = item.kind !== 'clip' || s.wait;
   $('filmSeek').value = s.frame;
-  $('filmClock').textContent =
-    screenTime(s.frame) + (s.range ? '' : ' / ' + screenTime(s.plan.frames));
+  if (s.review) {
+    const index = currentCut(s);
+    $('filmClock').textContent = screenTime(s.frame) + ' · 转场 ' + index + '/' + (s.items.length - 1);
+    $('cutBack').disabled = index === 1;
+    $('cutNext').disabled = index === s.items.length - 1;
+  } else {
+    $('filmClock').textContent =
+      screenTime(s.frame) + (s.range ? '' : ' / ' + screenTime(s.plan.frames));
+  }
   if ($('sceneList').selectedIndex !== item.index) $('sceneList').selectedIndex = item.index;
   const label = s.playing ? '暂停' : s.frame === last ? '重播' : '播放';
   if ($('filmPlay').textContent !== label) $('filmPlay').textContent = label;
@@ -345,6 +353,7 @@ function drawSoon(s) {
       // A decoder can lose its picture between readyState and drawImage.
       // Never leave a detached audio clock running behind a frozen screen.
       clearScreenMedia(s);
+      $('filmEditNote').disabled = true;
       showFilmControls();
       s.playing = s.wait = false;
       s.seek = true;
@@ -399,7 +408,10 @@ function screenToggle() {
 
 function screenStep(dir) {
   const s = screening;
-  endCutReview(s);
+  if (s.review) {
+    const index = Math.max(1, Math.min(s.items.length - 1, currentCut(s) + dir));
+    return playCut(s, index);
+  }
   const active = s.items.findIndex((x) => s.frame < x.offset + x.n);
   // Repeated clicks advance the target, even while the previous lead-in is playing.
   const focus = s.target != null && s.frame < s.items[s.target].offset ? s.target : active;
@@ -440,6 +452,12 @@ function stopScreen(editItem = null) {
   const s = screening;
   if (!s) return;
   rememberPreview(s, editItem);
+  if (s.note) {
+    cancelAnimationFrame(s.note.raf);
+    $('filmNote').close();
+    $('filmNoteText').value = '';
+  }
+  $('filmEditNote').disabled = true;
   leaveFilmFull(s);
   screening = null;
   clearTimeout(s.noticeTimer);
@@ -512,7 +530,10 @@ $('screening').onkeydown = (e) => {
     if (!e.repeat) markPreview(e.key.toLowerCase() === 'i');
     return;
   }
-  if (e.key.toLowerCase() === 'f') {
+  if (e.key.toLowerCase() === 'e') {
+    e.preventDefault();
+    if (!e.repeat) editFilmNote();
+  } else if (e.key.toLowerCase() === 'f') {
     e.preventDefault();
     if (!e.repeat) $('filmFull').click();
   } else if (e.code === 'Space') {

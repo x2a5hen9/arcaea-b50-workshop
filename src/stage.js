@@ -326,7 +326,7 @@ function paintFootage(ctx, source, height) {
   else ctx.drawImage(source, ...box);
   ctx.restore();
 }
-function draw(r = rank, j = pg, live = true) {
+function draw(r = rank, j = pg, live = true, draft = null) {
   const row = tracks[r - 1],
     ch = chapterOf(r),
     theme = look.palette >= 0 ? look.palette : row.theme < 0 ? ch : row.theme;
@@ -488,7 +488,7 @@ function draw(r = rank, j = pg, live = true) {
   diamond(1838, footer, 9, paper);
   diamond(1838, footer, 5, m);
   line(1214, panelHeight + 358, 1856, panelHeight + 358, gradient('#7ae0ff', m), 4);
-  const n = note(row.pages[j], ink, m);
+  const n = note(draft ?? row.pages[j], ink, m);
   if (row.rating && row.date) {
     line(1586, 926, 1567, 990, m + '56', 1.5);
     diamond(1577, 958, 6, m);
@@ -514,8 +514,7 @@ function readingTooFast(page) {
     positioned(page) && !!page.text.trim() && readingSeconds(page) > page.end - page.start + 0.5
   );
 }
-function reviewHint(page, n = layoutNote(page).lines.length) {
-  const hint = $('hint');
+function reviewHint(page, n = layoutNote(page).lines.length, hint = $('hint')) {
   const fast = positioned(page) && n <= 11 && page.text.trim() ? readingSeconds(page) : 0;
   const short = fast > 0 && readingTooFast(page);
   const label =
@@ -535,11 +534,11 @@ function readingSeconds(page) {
   readingCache.set(page, { text: page.text, seconds });
   return seconds;
 }
-function render(r, p, allowOverflow = false) {
+function render(r, p, allowOverflow = false, draft = null) {
   const preview = g;
   try {
     g = output.getContext('2d', { willReadFrequently: true });
-    if (draw(r, p, false) > 11 && !allowOverflow)
+    if (draw(r, p, false, draft) > 11 && !allowOverflow)
       throw Error('B' + r + ' 第 ' + (p + 1) + ' 页超过 11 行，请先分页。');
     return output;
   } finally {

@@ -9,6 +9,31 @@ function endCutReview(s) {
   s.review = null;
   $('cutReview').setAttribute('aria-pressed', 'false');
   $('cutReview').textContent = '连看转场';
+  $('screenMode').textContent = '选片段';
+  $('cutBack').disabled = $('cutNext').disabled = false;
+}
+
+function currentCut(s) {
+  if (s.target != null && s.target > 0 && s.frame < s.items[s.target].offset) return s.target;
+  return nearestCut(s.items, s.frame);
+}
+
+function playCut(s, index) {
+  const { start } = cutWindow(s.items[index].offset, s.plan.frames);
+  s.review.index = s.review.windows.findIndex((win) => win.end > start);
+  resumeScreen(s);
+  screenSeek(start);
+  s.target = index;
+}
+
+function startCutReview(s, index = 1) {
+  const windows = cutWindows(s.items, s.plan.frames);
+  if (!windows.length) return;
+  s.review = { windows, index: 0 };
+  $('cutReview').setAttribute('aria-pressed', 'true');
+  $('cutReview').textContent = '退出连看';
+  $('screenMode').textContent = '选此转场';
+  playCut(s, index);
 }
 
 function seekManually(frame) {
@@ -23,13 +48,7 @@ $('cutReview').onclick = () => {
     drawSoon(s);
     return;
   }
-  const windows = cutWindows(s.items, s.plan.frames);
-  if (!windows.length) return;
-  s.review = { windows, index: 0 };
-  $('cutReview').setAttribute('aria-pressed', 'true');
-  $('cutReview').textContent = '退出连看';
-  resumeScreen(s);
-  screenSeek(windows[0].start);
+  startCutReview(s);
 };
 
 $('filmRate').onchange = (e) => {

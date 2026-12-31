@@ -23,7 +23,8 @@ python -B build.py
 
 顶栏「片段预览」从当前页开始。选首尾片段，拖两端或按 I / O 微调，可跨曲循环。时间框填成片时间，支持分:秒或秒数。终点不包含在范围内，最短 6 帧（0.1 秒）。
 
-- 点「去编辑」改完点评，再开片段预览会重放刚才那段。换页、改选段或重开工程后，从当前页开始。预览范围只在当前窗口记忆。
+- 点「改点评」或按 E，画面暂停，右侧同步显示排版。Ctrl + Enter 应用，Esc 取消。原本在播放就会接着播。回到编辑器可以撤销。
+- 改时间或分页可点「去编辑」。回到同一页且时间轴没变，再开片段预览会重放刚才那段。范围只在当前窗口记忆。
 - 空格暂停，暂停后用 ← / → 逐帧定位。按 F 切换全屏。可选 0.5×、1×、1.5×、2×，倍速和静音都不影响导出。
 - 如果预览中断，点「重试」重新加载当前画面。
 
@@ -34,7 +35,8 @@ python -B build.py
 「全片时间轴」按成片顺序列出有效选段和转场。点色条定位章节，点曲目回到对应页。缺视频时保留预计时长。
 
 - 「预览全片」可拖动进度，点「下个切点」从衔接前最多两秒看起。点「去编辑」回到当前位置。
-- 「连看转场」依次播放每个切点前后各两秒，重叠部分只播一次。拖动进度条或点「退出连看」恢复正常预览。
+- 「连看转场」依次播放每个切点前后各两秒，重叠部分只播一次。上、下个切点可跳看，拖动进度条退出连看。
+- 「选此转场」可循环、微调或导出这段，点「返回连看」从该转场接着检查。
 - 「待检查」列出缺失素材、漏选段、点评过长和静音提示。点对应条目即可修改。
 - 「时间目录」可按曲目或章节复制。曲前演出计入本曲，多页只列一次。
 
@@ -133,7 +135,7 @@ Ctrl + Z 撤销，Ctrl + Y 或 Ctrl + Shift + Z 重做。保留最近 80 步选�
 | 工程状态、读写与旧版导入 | [state.js](src/state.js)、[project.js](src/project.js)、[draft.js](src/draft.js) |
 | 最近工程与草稿 | [shelf.js](src/shelf.js)、[draft.js](src/draft.js) |
 | 自动选段、全片时间轴与撤销 | [assembly.js](src/assembly.js)、[history.js](src/history.js) |
-| 全片与片段预览、检查与时间目录 | [screening.js](src/screening.js)、[preview-controls.js](src/preview-controls.js)、[preview-range.js](src/preview-range.js)、[film-review.js](src/film-review.js) |
+| 全片与片段预览、检查与时间目录 | [screening.js](src/screening.js)、[preview-controls.js](src/preview-controls.js)、[preview-range.js](src/preview-range.js)、[preview-note.js](src/preview-note.js)、[film-review.js](src/film-review.js) |
 | 逐曲编辑、播放与选段 | [editor.js](src/editor.js)、[media.js](src/media.js)、[trim.js](src/trim.js) |
 | 导出选项、叠图、MP4、片段 | [dialog.js](src/export/dialog.js)、[images.js](src/export/images.js)、[movie.js](src/export/movie.js)、[excerpt.js](src/export/excerpt.js) |
 | 备用合成器 | [视频合成器.py](视频合成器.py)，需要 Tk 和 FFmpeg |
@@ -199,6 +201,7 @@ python -B tests/reconnect.py
 | `python -B tests/preview_exports.py` | 6 帧跨章节循环前后对比实际工程、叠图包和成片。默认离线版，可用 `--entry src` |
 | `python -B tests/preview_range.py` | 当前页与跨曲预览、拖动与快捷键、循环边界、返回编辑和工程不变性 |
 | `python -B tests/preview_controls.py` | 记忆预览范围、连续检查切点、全屏、倍速、末尾 30 毫秒容差 |
+| `python -B tests/preview_notes.py` | 跳看与截取转场、预览内改点评、画面核对、取消、跨曲撤销和待检查更新 |
 | `python -B tests/excerpt.py` | 导出预览范围，对照整片画面和音量，测试缺视频、取消与重试 |
 | `python -B tests/screen_resources.py` | 全片预览连跳 49 次、编辑页停止连播 25 次，检查未结束的读取和正常切歌时的复用 |
 | `python -B tests/continuity.py` | ZIP 清单与预检、草稿写入中断、跨目录选片、坏视频、首帧与异步移除 |

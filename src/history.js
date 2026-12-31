@@ -10,14 +10,14 @@ function historyValue(row, field, index) {
   if (field === 'text') return row.pages[index].text;
   return row.pages.map((p) => ({ ...p }));
 }
-function recordEdit(label, to = pg, field = 'pages', input = '') {
+function recordEdit(label, to = pg, field = 'pages', input = '', { r = rank, j = pg } = {}) {
   const last = undoStack.at(-1),
     now = performance.now();
   const merge =
     input &&
     last?.input === input &&
-    last.rank === rank &&
-    last.pg === pg &&
+    last.rank === r &&
+    last.pg === j &&
     !redoStack.length &&
     now - last.when < 900;
   if (merge) last.when = now;
@@ -25,10 +25,10 @@ function recordEdit(label, to = pg, field = 'pages', input = '') {
     undoStack.push({
       label,
       field,
-      rank,
-      pg,
+      rank: r,
+      pg: j,
       to,
-      value: historyValue(track(), field, pg),
+      value: historyValue(tracks[r - 1], field, j),
       input,
       when: now,
     });

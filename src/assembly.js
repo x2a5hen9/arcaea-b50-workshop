@@ -225,6 +225,11 @@ function filmPlan() {
     count: new Set(clips.map((x) => x.r)).size,
   };
 }
+function refreshFilmIssues(issues) {
+  $('reviewFilm').hidden = !issues.length;
+  $('reviewFilm').textContent = '待检查 · ' + issues.length;
+  $('reviewFilm').onclick = () => openIssues(issues);
+}
 $('overview').onclick = () => {
   const plan = filmPlan(),
     { groups, frames, count } = plan;
@@ -238,9 +243,7 @@ $('overview').onclick = () => {
   $('watchFilm').hidden = $('chapterText').hidden = !frames;
   $('watchFilm').onclick = () => screenFilm(plan);
   $('chapterText').onclick = () => openDirectory(plan);
-  $('reviewFilm').hidden = !issues.length;
-  $('reviewFilm').textContent = '待检查 · ' + issues.length;
-  $('reviewFilm').onclick = () => openIssues(issues);
+  refreshFilmIssues(issues);
   bar.replaceChildren();
   body.replaceChildren();
   $('overviewTotal').textContent = count + ' 首　·　' + clockText(frames / FPS);

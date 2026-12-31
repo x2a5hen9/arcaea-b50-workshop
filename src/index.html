@@ -466,6 +466,11 @@
           到<select id="sceneTo" aria-label="结束片段"></select>
         </div>
         <span class="sp"></span>
+        <button type="button" id="filmEditNote" class="slim plain" title="改点评 (E)" aria-label="改点评" disabled>
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <path d="M3 13L14 2l4 4L7 17l-5 1zM11 5l4 4"/>
+          </svg><span>改点评</span>
+        </button>
         <button type="button" class="slim" id="screenMode">选片段</button>
         <button type="button" class="slim plain" id="sceneEdit">去编辑</button>
         <button type="button" class="slim main" id="rangeMovie" hidden>导出这段</button>
@@ -516,6 +521,20 @@
           </svg>
         </button>
       </div>
+    </dialog>
+    <dialog id="filmNote" aria-labelledby="filmNoteTitle">
+      <form method="dialog">
+        <div class="row">
+          <strong id="filmNoteTitle"></strong><span class="sp"></span>
+          <small id="filmNoteHint"></small>
+        </div>
+        <textarea id="filmNoteText" aria-label="修改点评" maxlength="1800" placeholder="写下打法或感受，用 **文字** 高亮" autofocus></textarea>
+        <div class="row">
+          <span class="sp"></span>
+          <button class="slim plain" value="cancel">取消</button>
+          <button class="slim main" id="filmNoteApply" title="Ctrl + Enter" value="apply">应用</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="recentDialog" aria-labelledby="recentTitle">
       <form method="dialog" class="row">
@@ -738,7 +757,7 @@
         <p>「片段预览」可跨曲试看。拖两端或按 I / O 选范围，点「导出这段」保存 MP4。</p>
         <p>「自动选段」优先选取声音持续活跃的片段。</p>
         <p>「全片时间轴」可检查素材、复制目录。预览全片时点「连看转场」，只看切点前后各两秒。</p>
-        <p>点「去编辑」改完点评，再开片段预览可重看。空格暂停，← / → 逐帧，F 全屏。</p>
+        <p>预览时按 E 改点评，空格暂停，← / → 逐帧，F 全屏。</p>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
         <p>滚轮缩放波形，Shift + 滚轮平移。拖选段中间可整段移动，按住 Alt 可单独调整当前页。</p>
         <p>「在此分页」从播放位置拆成两页，点评留在前页。用 **文字** 高亮重点。</p>
@@ -842,6 +861,7 @@
     <script src="preview-controls.js"></script>
     <script src="export/excerpt.js"></script>
     <script src="preview-range.js"></script>
+    <script src="preview-note.js"></script>
     <script src="main.js"></script>
   </body>
 </html>
