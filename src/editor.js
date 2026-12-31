@@ -21,7 +21,8 @@ const progressLabels = { missing: '缺视频', trim: '待选段', review: '待�
 function syncOverview() {
   const hasClips = tracks.some((t) => t.pages.some((p) => p.start != null || p.end != null));
   const replayReady = ending.enabled && hasReplay();
-  $('overview').hidden = !hasClips && !replayReady;
+  $('overview').hidden = !hasClips && !replayReady && !filmMarks.length &&
+    !tracks.some((t) => t.pages.some((p) => p.text.trim()));
   $('previewPart').hidden =
     !replayReady &&
     !tracks.some((t) =>
@@ -184,8 +185,10 @@ for (const k of ['ratio', 'date', 'theme'])
     draw();
   };
 $('review').oninput = () => {
+  const wasEmpty = !track().pages[pg].text.trim();
   if (track().pages[pg].text !== $('review').value) recordEdit('点评', pg, 'text', 'review');
   track().pages[pg].text = $('review').value;
+  if (wasEmpty !== !track().pages[pg].text.trim()) syncOverview();
   syncPageUndo();
   markDirty();
   draw();

@@ -234,7 +234,7 @@ $('overview').onclick = () => {
   const plan = filmPlan(),
     { groups, frames, count } = plan;
   const issues = filmIssues(plan);
-  if (!frames && !issues.length) return msg('请先选段。');
+  if (!frames && !issues.length && !filmMarks.length) return msg('请先选段。');
   cancelPreview();
   video.pause();
   const dialog = $('overviewDialog'),
@@ -243,6 +243,9 @@ $('overview').onclick = () => {
   $('watchFilm').hidden = $('chapterText').hidden = !frames;
   $('watchFilm').onclick = () => screenFilm(plan);
   $('chapterText').onclick = () => openDirectory(plan);
+  $('proofOpen').onclick = () => openProof(plan);
+  $('overviewMarks').onclick = () => openMarks(plan);
+  refreshMarkCount();
   refreshFilmIssues(issues);
   bar.replaceChildren();
   body.replaceChildren();
@@ -282,5 +285,8 @@ $('overview').onclick = () => {
   }
   dialog.showModal();
   body.scrollTop = 0;
-  if (!frames) openIssues(issues);
+  if (!frames && !filmMarks.length) {
+    if (issues.every((e) => e.level === 'skip')) openProof(plan);
+    else openIssues(issues);
+  }
 };

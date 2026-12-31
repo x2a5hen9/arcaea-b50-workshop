@@ -98,7 +98,7 @@ async function startBoard(im, history = []) {
       }
       reused = pairs.length;
     }
-  } else if ((dirty || atlas) && !confirm('换表会清空逐曲内容、回溯和片尾，保留全片外观。继续吗？'))
+  } else if ((dirty || atlas) && !confirm('换表会清空逐曲内容、标记、回溯和片尾，保留全片外观。继续吗？'))
     return;
   switchDraft();
   clearSongHistory();
@@ -111,6 +111,7 @@ async function startBoard(im, history = []) {
   replay.enabled = history.length > 0;
   setEnding(readEnding({ enabled: replay.enabled }));
   tracks = next;
+  filmMarks = [];
   updateDates();
   resetMatches();
   switchEditor(false);
@@ -183,6 +184,7 @@ function projectData() {
     look: packLook(),
     ending: { ...ending },
     replay: packReplay(),
+    ...(filmMarks.length ? { marks: filmMarks.map((m) => ({ ...m })) } : {}),
     rank,
     pg,
     tracks,
@@ -295,6 +297,7 @@ async function openProject(data, recovering = false, revision = ++importRevision
     return item;
   });
   const credits = legacy ? null : readEnding(data.ending);
+  const marks = legacy ? [] : readMarks(data.marks);
   const hasCards = !legacy && data.cards != null && data.cards !== '';
   if (!legacy) {
     if (hasCards) {
@@ -343,6 +346,7 @@ async function openProject(data, recovering = false, revision = ++importRevision
   }
   clearMovie();
   tracks = fresh;
+  filmMarks = marks;
   atlas = a;
   if (!legacy) {
     $('balance').checked = data.balance !== false;

@@ -39,15 +39,36 @@ function recordEdit(label, to = pg, field = 'pages', input = '', { r = rank, j =
 function batchSnapshot(ranks) {
   return ranks.map((r) => ({ r, pages: historyValue(tracks[r - 1], 'pages', 0) }));
 }
-function recordBatch(ranks) {
-  undoStack.push({ field: 'batch', value: batchSnapshot(ranks) });
+function pushBatch(edit) {
+  undoStack.push(edit);
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
+}
+function recordBatch(ranks) {
+  pushBatch({ field: 'batch', value: batchSnapshot(ranks) });
+}
+// Resolve by index on undo. Earlier structural edits can recreate page objects.
+function setProofTexts(changes) {
+  for (const { r, j, text } of changes) tracks[r - 1].pages[j].text = text;
+  markDirty();
+  $('review').value = track().pages[pg].text;
+  syncPageUndo();
+  draw();
+  nav();
+}
+function proofSnapshot(changes) {
+  return changes.map(({ r, j }) => ({ r, j, text: tracks[r - 1].pages[j].text }));
 }
 function stepHistory(redo) {
   const [src, dst] = redo ? [redoStack, undoStack] : [undoStack, redoStack];
   const edit = src.pop();
   if (!edit) return;
+  if (edit.field === 'proof') {
+    dst.push({ field: 'proof', value: proofSnapshot(edit.value) });
+    setProofTexts(edit.value);
+    if (!$('proof').open) msg((redo ? '已重做' : '已撤销') + '点评替换');
+    return;
+  }
   if (edit.field === 'batch') {
     dst.push({ field: 'batch', value: batchSnapshot(edit.value.map((item) => item.r)) });
     cancelPreview();

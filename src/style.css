@@ -1462,6 +1462,63 @@ dialog details {
 #songs > .row:first-child { gap: 6px; }
 #songs > .row:first-child > button { padding-inline: 7px; color: #cdbaf9; }
 #reviewFilm { color: #ffcf9a; }
+#proof, #markDialog {
+  width:min(780px,95vw);
+  max-width:none;
+  background:#191a2a;
+}
+#markDialog { width:min(510px,95vw); }
+#proof[open], #markDialog[open] { display:flex; flex-direction:column; gap:14px; }
+#proofTools { display:grid; gap:8px; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; }
+#proofTools input { background:#0f101c; }
+#proofTools input:focus { outline:1px solid #c4adff; }
+#proofSelection label { display:flex; align-items:center; gap:8px; cursor:pointer; }
+#proofSelection input, #proofRows input { margin:0 5px; accent-color:#c1adff; }
+#proofRows, #markRows { overflow:auto; scrollbar-width:thin; }
+#proofRows > div, #markRows > div {
+  display:flex;
+  gap:5px;
+  align-items:center;
+  border-top:1px solid #313248;
+}
+#proofRows > div { content-visibility:auto; contain-intrinsic-size:auto 86px; }
+#proofRows button, #markRows button {
+  text-align:left;
+  border:0;
+  padding:12px 10px;
+  flex:1;
+  background:transparent;
+}
+#proofRows button:hover, #markRows button:hover { background:#25263c; }
+#proofRows small { display:block; color:#c2b1ed; margin-bottom:5px; }
+#proofRows span { white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8; }
+#proofRows mark { color:#fff1ca; background:#705035; border-radius:2px; }
+#proofRows input:not(:checked) + button { opacity:.62; }
+#proofRows > p { text-align:center; color:#aaaac5; }
+#markTools { display:flex; flex:none; gap:1px; }
+#markTools #filmMark { display:grid; place-items:center; fill:none; padding:6px; }
+#markTools #markList { padding:4px; font-size:13px; }
+#filmMark[aria-pressed="true"] svg { fill:currentColor; }
+#filmMark[aria-pressed="true"], #markList, #overviewMarks, #markRows small { color:#ffda9d; }
+#markTicks { position:absolute; inset:-3px 8px auto; pointer-events:none; z-index:1; }
+#filmTrack:has(#rangeBand:not([hidden])) #markTicks { inset-inline:0; }
+#markTicks i {
+  position:absolute;
+  width:7px;
+  height:7px;
+  background:#ffda9d;
+  box-shadow:0 0 0 1px #312133;
+  transform:translateX(-50%) rotate(45deg);
+}
+#markRows button:first-child { display:flex; align-items:center; gap:18px; }
+#markRows small { font-variant-numeric:tabular-nums; }
+#markRows span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+#markRows button:last-child { flex:none; font-size:18px; color:#c1bed9; padding:6px 12px; }
+@media (max-width:580px) {
+  #proof, #markDialog, #overviewDialog { padding:12px; }
+  #proofTools { grid-template-columns:1fr auto; }
+  #proofFind { grid-column:1/-1; }
+}
 #filmCheck, #directoryDialog { width:min(500px,95vw); }
 #directoryContent { width:100%; resize:vertical; max-height:60vh; margin:16px 0 10px; font-variant-numeric:tabular-nums; }
 #checkRows { max-height:65vh; overflow:auto; scrollbar-width:thin; }
@@ -1659,6 +1716,12 @@ dialog details {
   #rangeScenes + .sp { flex:1; }
   #rangeTimes { gap:4px; }
   #rangeTimes button, #rangeTimes > div button { padding-inline:5px; }
+}
+@media (max-width: 460px) {
+  #screening form { flex-wrap:wrap; gap:4px; }
+  #screening #sceneList { flex-basis:100%; order:1; width:100%; }
+  #screening form button { padding-inline:5px; }
+  #screening #rangeScenes { order:1; }
 }
 #overviewDialog { width: min(930px, 95vw); max-width: none; }
 #overviewDialog[open] { display: flex; flex-direction: column; }

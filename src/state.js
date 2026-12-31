@@ -17,6 +17,7 @@ const clean = () => ({
   pages: [{ text: '' }],
 });
 let tracks = Array.from({ length: 50 }, clean),
+  filmMarks = [],
   rank = 50,
   pg = 0,
   atlas = null,

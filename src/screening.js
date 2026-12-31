@@ -324,6 +324,7 @@ function screenFrame(s, now) {
   if (hint.textContent !== message) hint.textContent = message;
   hint.hidden = !message;
   $('filmEditNote').disabled = item.kind !== 'clip' || s.wait;
+  syncMarkButton(s);
   $('filmSeek').value = s.frame;
   if (s.review) {
     const index = currentCut(s);
@@ -354,6 +355,7 @@ function drawSoon(s) {
       // Never leave a detached audio clock running behind a frozen screen.
       clearScreenMedia(s);
       $('filmEditNote').disabled = true;
+      $('filmMark').disabled = true;
       showFilmControls();
       s.playing = s.wait = false;
       s.seek = true;
@@ -452,6 +454,8 @@ function stopScreen(editItem = null) {
   const s = screening;
   if (!s) return;
   rememberPreview(s, editItem);
+  if ($('markDialog').open) $('markDialog').close();
+  $('markTicks').replaceChildren();
   if (s.note) {
     cancelAnimationFrame(s.note.raf);
     $('filmNote').close();
@@ -530,7 +534,10 @@ $('screening').onkeydown = (e) => {
     if (!e.repeat) markPreview(e.key.toLowerCase() === 'i');
     return;
   }
-  if (e.key.toLowerCase() === 'e') {
+  if (e.key.toLowerCase() === 'm') {
+    e.preventDefault();
+    if (!e.repeat) toggleFilmMark();
+  } else if (e.key.toLowerCase() === 'e') {
     e.preventDefault();
     if (!e.repeat) editFilmNote();
   } else if (e.key.toLowerCase() === 'f') {

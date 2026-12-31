@@ -81,6 +81,7 @@ function setPreviewMode(index, saved = null) {
   if (!part) {
     $('filmSeek').min = 0;
     $('filmSeek').max = s.plan.frames - 1;
+    drawMarkTicks();
     return;
   }
   // Scene names are immutable while this modal is open. Reuse both lists
@@ -122,6 +123,7 @@ function setPreviewScenes(first, last, keepOpposite = false) {
     $(id).max = id === 'filmSeek' ? high - 1 : high;
   }
   updatePreviewRange();
+  drawMarkTicks();
 }
 
 function updatePreviewRange() {
