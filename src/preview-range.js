@@ -32,13 +32,17 @@ function setPreviewMode(index) {
     $('filmSeek').max = s.plan.frames - 1;
     return;
   }
-  const options = document.createDocumentFragment();
-  for (const item of s.items) {
-    const name = [item.title, item.info].filter(Boolean).join('　');
-    options.append(new Option(name, item.index));
+  // Scene names are immutable while this modal is open. Reuse both lists
+  // when switching back from the full film, even for a 1,000-page project.
+  if (!$('sceneFrom').length) {
+    const options = document.createDocumentFragment();
+    for (const item of s.items) {
+      const name = [item.title, item.info].filter(Boolean).join('　');
+      options.append(new Option(name, item.index));
+    }
+    $('sceneFrom').replaceChildren(options.cloneNode(true));
+    $('sceneTo').replaceChildren(options);
   }
-  $('sceneFrom').replaceChildren(options.cloneNode(true));
-  $('sceneTo').replaceChildren(options);
   $('rangeLoop').setAttribute('aria-pressed', 'false');
   setPreviewScenes(index, index);
 }
@@ -126,7 +130,7 @@ $('rangeLoop').onclick = () => {
   r.loop = !r.loop;
   $('rangeLoop').setAttribute('aria-pressed', String(r.loop));
   if (!screening.playing && r.loop) {
-    screening.playing = true;
+    resumeScreen(screening);
     screenSeek(r.start);
   }
 };

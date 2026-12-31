@@ -1660,3 +1660,5 @@ dialog details {
 #cueInfo { margin-block:12px; font-size:13px; }
 #cueInfo.warn, button.plain.missing { color:#ffbe93; }
 #showCue,#introCue,#replayCue { margin-top:8px; }
+
+#buildId { flex:1; min-width:0; font-family:monospace; }

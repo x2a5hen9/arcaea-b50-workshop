@@ -352,7 +352,6 @@ video.onplay = () => {
 $('remove').onclick = () => {
   pinVideo(rank, null);
   refreshMatches();
-  showMovie();
   sync();
 };
 // A File is an immutable snapshot. Never reuse results by name, or skip

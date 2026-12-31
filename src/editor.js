@@ -26,30 +26,42 @@ function syncOverview() {
       t.pages.some((p) => positioned(p) && validClip({ p, n: clipFrames(p.start, p.end) })),
     );
 }
-function nav() {
-  $('fit').disabled = !movies.size;
-  $('autoCut').hidden = !autoCandidates().length;
-  syncOverview();
+function nav(reviewOnly = false) {
+  if (!reviewOnly) {
+    $('fit').disabled = !movies.size;
+    $('autoCut').hidden = !autoCandidates().length;
+    syncOverview();
+  }
   const totals = { missing: 0, trim: 0, review: 0, done: 0 };
   for (const el of $('nav').children) {
-    const r = Number(el.dataset.r),
-      [status, j] = songProgress(r);
-    el.dataset.status = status;
-    el.title = [
+    const r = Number(el.dataset.r);
+    // Typing only changes the current song. Other rows still contribute
+    // to the counts without walking up to 980 unrelated pages per key.
+    if (reviewOnly && r !== rank && el.dataset.status) {
+      totals[el.dataset.status]++;
+      continue;
+    }
+    const [status, j] = songProgress(r);
+    if (el.dataset.status !== status) el.dataset.status = status;
+    const title = [
       tracks[r - 1].meta.name,
       movies.get(r)?.name,
       progressLabels[status] + (j ? ' · 第 ' + (j + 1) + ' 页' : ''),
     ]
       .filter(Boolean)
       .join(' · ');
-    el.setAttribute('aria-label', 'B' + r + ' ' + el.title);
+    if (el.title !== title) {
+      el.title = title;
+      el.setAttribute('aria-label', 'B' + r + ' ' + title);
+    }
     el.classList.toggle('active', r === rank);
     totals[status]++;
   }
   for (const el of $('count').children) {
     const status = el.dataset.status;
-    el.textContent = progressLabels[status] + ' ' + totals[status];
-    el.disabled = !totals[status];
+    const label = progressLabels[status] + ' ' + totals[status];
+    if (el.textContent !== label) el.textContent = label;
+    if (el.disabled !== !totals[status]) el.disabled = !totals[status];
   }
 }
 for (const [status, label] of Object.entries(progressLabels)) {
@@ -175,7 +187,7 @@ $('review').oninput = () => {
   syncPageUndo();
   markDirty();
   draw();
-  nav();
+  nav(true);
 };
 $('player').oninput = () => appearanceChanged();
 function pick(btn, input, fn) {
@@ -243,6 +255,19 @@ $('demo').onclick = () => {
 $('openAgain').onclick = () => $('load').click();
 $('change').onclick = () => $('import').click();
 $('helpBtn').onclick = () => $('help').showModal();
+const buildBox = $('buildId');
+$('copyBuild').hidden = buildBox.value === '开发页';
+$('copyBuild').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(buildBox.value);
+    $('copyBuild').textContent = '已复制';
+  } catch {
+    buildBox.focus();
+    buildBox.select();
+    $('copyBuild').textContent = '请按 Ctrl+C';
+  }
+};
+$('help').addEventListener('close', () => ($('copyBuild').textContent = '复制指纹'));
 $('dropVideo').onclick = () => $('pick').click();
 $('choose').onclick = () => {
   const nav = $('songs');

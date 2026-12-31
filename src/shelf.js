@@ -19,10 +19,17 @@ function entryFor(data, id, name) {
   return {
     id,
     name: name || projectLabel(data),
-    rank: data.rank || 50,
+    rank: Number.isInteger(data.rank) && data.rank >= 1 && data.rank <= 50 ? data.rank : 50,
     when: Date.now(),
     count: data.tracks.filter((t) => t.pages.some(positioned)).length,
   };
+}
+function validDraftStats(row) {
+  return (
+    Number.isInteger(row.rank) && row.rank >= 1 && row.rank <= 50 &&
+    Number.isInteger(row.count) && row.count >= 0 && row.count <= 50 &&
+    Number.isFinite(row.when) && row.when >= 0 && row.when <= 8640000000000000
+  );
 }
 // A damaged body must not block other drafts or be deleted during repair.
 function recoverDraftEntry(data, id) {
@@ -46,14 +53,12 @@ function recoverDraftEntry(data, id) {
   }
 }
 async function shelf(action, id = currentDraft, value) {
-  const db = draftConnection || (await draftDB);
-  if (!db) throw Error('无法访问本地工程');
   const indexKey = 'recent:' + draftKey;
   const latestKey = ['latest', draftKey];
   const fileKey = (key) => (key === 'legacy' ? draftKey : ['project', draftKey, key]);
   const write = action !== 'get';
+  const tx = draftTransaction(write) || (await reconnectDraft(write));
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('drafts', write ? 'readwrite' : 'readonly');
     const store = tx.objectStore('drafts');
     let result;
     tx.oncomplete = () => resolve(result);
@@ -93,7 +98,7 @@ async function shelf(action, id = currentDraft, value) {
         typeof row.name === 'string' &&
         editKeys.result[i].length === 3 &&
         editKeys.result[i][2] === row.id &&
-        (!ids || ids.has(row.id)),
+        (ids ? ids.has(row.id) : validDraftStats(row)),
       );
     }
     function change(index, updates = validEdits()) {
@@ -180,6 +185,15 @@ async function shelf(action, id = currentDraft, value) {
         if (!ids.has(index.last)) index.last = null;
         const updates = validEdits(ids);
         for (const row of updates) missing.delete(row.id);
+        // A malformed timestamp can break both sorting and date formatting.
+        // Rebuild only damaged summaries. Keep custom names and edit order.
+        const damaged = new Map();
+        for (const row of [...index.rows, ...updates]) {
+          if (validDraftStats(row)) continue;
+          missing.add(row.id);
+          if (!damaged.has(row.id)) damaged.set(row.id, []);
+          damaged.get(row.id).push(row);
+        }
         const pending = missing.values();
         let repaired = index.rows.length !== rows.length || index.last !== raw?.last;
         function recover() {
@@ -191,7 +205,14 @@ async function shelf(action, id = currentDraft, value) {
           }
           store.get(fileKey(id)).onsuccess = (body) => {
             const entry = recoverDraftEntry(body.target.result, id);
-            if (entry) {
+            if (damaged.has(id)) {
+              for (const row of damaged.get(id)) {
+                row.rank = entry?.rank ?? 50;
+                row.count = entry?.count ?? 0;
+                row.when = 0;
+              }
+              repaired = true;
+            } else if (entry) {
               index.rows.push(entry);
               if (!raw && id === 'legacy') index.last = id;
               repaired = true;

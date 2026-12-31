@@ -54,7 +54,17 @@ def editor():
     return html.encode('utf-8')
 
 
-def build(destination):
+def fingerprint(version, outputs):
+    """Identify the exact unmarked release payloads, independent of the ZIP container."""
+    digest = hashlib.sha256()
+    for name, data in [('VERSION', version.encode('ascii')), *outputs.items()]:
+        digest.update(name.encode('utf-8') + b'\0')
+        digest.update(len(data).to_bytes(8, 'big'))
+        digest.update(data)
+    return f'v{version} {digest.hexdigest()}'
+
+
+def build(destination, *, verbose=False):
     version = (ROOT / 'VERSION').read_text('ascii').strip()
     if not re.fullmatch(r'\d+\.\d+(?:\.\d+)?', version):
         raise ValueError('Invalid VERSION')
@@ -63,6 +73,11 @@ def build(destination):
     for name in EXTRAS:
         path = ROOT / name
         outputs[name] = path.read_bytes() if name.endswith('.txt') else windows(path.read_text('utf-8'))
+    marker = 'id="buildId" value="开发页"'.encode('utf-8')
+    if outputs[EDITOR].count(marker) != 1:
+        raise ValueError('Missing or ambiguous build fingerprint field')
+    label = fingerprint(version, outputs)
+    outputs[EDITOR] = outputs[EDITOR].replace(marker, f'id="buildId" value="{label}"'.encode('ascii'))
     archive = destination / f'B50模板工坊-离线版-v{version}.zip'
     with zipfile.ZipFile(archive, 'w') as z:
         for name, data in outputs.items():
@@ -71,8 +86,10 @@ def build(destination):
             item.create_system = 3
             item.external_attr = 0o100644 << 16
             z.writestr(item, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+    if verbose:
+        print(label)
     return archive
 
 
 if __name__ == '__main__':
-    print(build(ROOT / 'dist'))
+    print(build(ROOT / 'dist', verbose=True))

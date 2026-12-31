@@ -25,7 +25,7 @@ async function closeMovieSource(source) {
   // in the caller's finally even when next() is still waiting for I/O.
   const closing = source?.return();
   if (abort) closing?.catch(() => {});
-  else await closing;
+  else if (closing) await jobRead(closing);
 }
 async function* movieSamples(sink, times) {
   const source = sink.samplesAtTimestamps(times);
@@ -77,7 +77,7 @@ async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
         }
       }
       const data = ctx
-        ? await ctx.startRendering()
+        ? await jobRead(ctx.startRendering())
         : new AudioBuffer({ numberOfChannels: 2, length, sampleRate: SR });
       checkStop();
       const edge = Math.min(3360, Math.floor((frames * 800) / 3));
@@ -177,8 +177,8 @@ async function makeMP4(list, total, tail, name) {
     progress.value = 0;
     job.showModal();
     if (
-      !(await M.canEncodeVideo('avc', { width: 1920, height: 1080, bitrate: 10000000 })) ||
-      !(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 }))
+      !(await jobRead(M.canEncodeVideo('avc', { width: 1920, height: 1080, bitrate: 10000000 }))) ||
+      !(await jobRead(M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: SR, bitrate: 192000 })))
     )
       throw Error('本机浏览器缺少 H.264 或 AAC 编码器。');
     const checked = new Map(),
@@ -264,17 +264,17 @@ async function makeMP4(list, total, tail, name) {
     const sound = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
     outputFile.addVideoTrack(pictures, { frameRate: FPS });
     outputFile.addAudioTrack(sound);
-    await outputFile.start();
+    await jobRead(outputFile.start());
     let frames = 0,
       last = 0;
     async function emitFrame(audio, runFrame, desc, keyFrame) {
       if (runFrame % 120 === 0) {
         step = '合成声音';
-        await sound.add((await audio.next()).value);
+        await jobRead(sound.add((await audio.next()).value));
         checkStop();
         step = active ? '合成视频' : '合成片尾';
       }
-      await pictures.add(frames / FPS, 1 / FPS, { keyFrame });
+      await jobRead(pictures.add(frames / FPS, 1 / FPS, { keyFrame }));
       frames++;
 
       if (performance.now() - last > 120) {
@@ -452,7 +452,7 @@ async function makeMP4(list, total, tail, name) {
     progress.value = total;
     pictures.close();
     sound.close();
-    await outputFile.finalize();
+    await jobRead(outputFile.finalize());
     checkStop();
     if (writer) {
       // A close commits the temporary file. It can no longer be cancelled.
@@ -465,14 +465,18 @@ async function makeMP4(list, total, tail, name) {
     msg(result);
   } catch (e) {
     jobWrites?.abort();
-    if (writer) {
-      // WritableStream queues abort behind an in-flight write. Once cancelled,
-      // this writer will never be closed. Let the browser discard its temporary
-      // data without blocking edits or a new export on that same stalled write.
-      const discard = writer.abort().catch(() => {});
-      if (!abort) await discard;
+    // The disk can queue abort behind a write, and the muxer can queue
+    // cancellation behind a codec. Start both cleanups independently. Wait
+    // on ordinary errors, but let Cancel release the UI even mid-cleanup.
+    // No path here commits the temporary file, even if a close failed.
+    const cleanup = [];
+    if (writer) cleanup.push(writer.abort());
+    if (outputFile?.state === 'started') cleanup.push(outputFile.cancel());
+    if (cleanup.length) {
+      $('cancel').disabled = false;
+      const discarded = Promise.allSettled(cleanup);
+      if (!abort) await jobRead(discarded).catch(() => {});
     }
-    if (outputFile?.state === 'started') await outputFile.cancel().catch(() => {});
     if (abort) {
       $('status').textContent = '已取消导出。';
       msg('已取消导出。');

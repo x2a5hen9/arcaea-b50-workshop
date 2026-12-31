@@ -25,7 +25,7 @@ async function analyzeFile(file, session) {
       weight = new Float64Array(bins);
     let peak = 0;
     for await (const { buffer, timestamp } of new M.AudioBufferSink(track).buffers()) {
-      if (session.cancelled || (busy && abort)) return null;
+      if (session.cancelled) return null;
       for (let c = 0; c < buffer.numberOfChannels; c++) {
         const samples = buffer.getChannelData(c),
           rate = buffer.sampleRate;
@@ -78,7 +78,6 @@ function audioProfile(file, forJob = false) {
     entry.promise = analyzeFile(file, entry).then((profile) => {
       entry.done = true;
       entry.result = profile;
-      if (!profile && busy && abort) entry.cancelled = true;
       return profile;
     });
   }
@@ -91,6 +90,9 @@ function audioProfile(file, forJob = false) {
     stop = () => {
       resolve(null);
       stopProfile(entry);
+      // Only the editor still owns this file. Its waveform listener was
+      // waiting for the cancelled scan, which might never settle.
+      if (waveFile === file) loadWave(file);
     };
   });
   stopJobRead = stop;
@@ -160,9 +162,10 @@ function drawWave() {
 }
 function loadWave(file) {
   waveFile = file;
+  const scan = audioProfile(file);
   applyPreviewLevel();
-  audioProfile(file).then(() => {
-    if (waveFile !== file) return;
+  scan.then(() => {
+    if (waveFile !== file || audioProfiles.get(file)?.promise !== scan) return;
     drawWave();
     applyPreviewLevel();
   });

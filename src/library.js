@@ -54,10 +54,13 @@ function refreshMatches() {
   matches.forEach((x, i) => {
     if (x.file) movies.set(i + 1, x.file);
   });
+  // The editor and the export plan must refer to the same File, including
+  // when another tab has changed a saved choice. Retain the decoder, seek
+  // position and pending scan when only other songs changed.
+  if (!waveFile || waveFile !== movies.get(rank)) showMovie();
 }
 async function reuseVideos() {
   refreshMatches();
-  showMovie();
   sync();
   if (movies.size) await applyRatios(true);
 }
@@ -118,6 +121,7 @@ function openLibrary() {
   cancelPreview();
   video.pause();
   refreshMatches();
+  sync();
   $('findSong').value = '';
   $('libFilter').value = 'all';
   $('library').showModal();
@@ -139,7 +143,6 @@ $('clearPool').onclick = () => {
   void rememberFolder(null);
   resetMatches();
   refreshMatches();
-  showMovie();
   sync();
   renderLibrary();
   inspect(inspecting);
@@ -297,7 +300,6 @@ $('undoAI').onclick = () => {
   }
   markDirty();
   refreshMatches();
-  showMovie();
   sync();
   renderLibrary();
   inspect(inspecting);
@@ -319,7 +321,6 @@ async function correct(changes) {
   const previous = new Map(movies);
   refreshMatches();
   if ([...movies].some(([r, f]) => previous.get(r) !== f)) await applyRatios(true);
-  if (previous.get(rank) !== movies.get(rank)) showMovie();
   sync();
   renderLibrary();
   inspect(inspecting);
@@ -413,7 +414,6 @@ async function chooseFile(file, r = inspecting) {
     t.ratio = ratio;
     markDirty();
   }
-  showMovie();
   sync();
   if (libraryOpen) {
     renderLibrary();

@@ -96,10 +96,16 @@ function packer(limit = 0xfffffffe) {
 }
 $('batch').onclick = async () => {
   // Blank ranges are allowed for overlays. Check every nonblank range before encoding.
-  const bad = pagePlan(false).find(({ p }) => !positioned(p));
+  // Match the fallback CSV reader, including its one-day source limit.
+  const bad = pagePlan(false).find((clip) => !validClip(clip) || clip.p.end > 86400);
   if (bad) {
     jumpTo(bad, bad.p.start == null ? 'clipIn' : 'clipOut');
-    const text = 'B' + bad.r + ' 第 ' + (bad.j + 1) + ' 页请填写完整起止时间或同时留空';
+    const reason = !positioned(bad.p)
+      ? '请填写完整起止时间或同时留空'
+      : bad.p.end > 86400
+        ? '叠图清单的终点不能超过 24 小时'
+        : '每段时长应在 0.1 秒到 30 分钟之间';
+    const text = 'B' + bad.r + ' 第 ' + (bad.j + 1) + ' 页 · ' + reason;
     $('status').textContent = text;
     msg(text);
     return;

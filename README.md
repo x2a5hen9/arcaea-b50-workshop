@@ -17,10 +17,11 @@ python -B build.py
 - `dist/B50模板工坊.html` 是可单独打开的编辑器。
 - `dist/B50模板工坊-离线版-v版本号.zip` 是给玩家的离线包。每次只打包明确指定的四个文件。
 - 版本号取自 [VERSION](VERSION)。修改源码后请重新构建。请勿直接编辑生成的 HTML。
+- 在离线版「帮助 → 复制指纹」可复制版本号和构建指纹。复制受限时可按 Ctrl+C。开发页显示「开发页」。指纹为版本号及四项发行内容（写入指纹前）的 SHA-256 摘要，包含内嵌依赖，忽略构建时间、Git 提交、路径和未引用文件。它用于比对构建内容。核验实际下载文件请另算文件校验值。
 
 ## 选段与预览
 
-顶栏「片段预览」从当前页开始。选首尾片段，拖两端或按 I / O 微调，可跨曲循环。时间框填成片时间，支持分:秒或秒数。预览范围不影响工程和导出。
+顶栏「片段预览」从当前页开始。选首尾片段，拖两端或按 I / O 微调，可跨曲循环。时间框填成片时间，支持分:秒或秒数。预览范围不影响工程和导出。终点不包含在范围内，最短 6 帧（0.1 秒）。暂停后可用左右键逐帧定位。按住 I / O 只标记一次。如果预览中断，点「重试」重新加载当前画面。
 
 「切换曲目」旁的「自动选段」批量处理已配视频、只有一页且起止时间全空的歌。每首可选 15、18 或 20 秒，短视频取实际时长。优先选择声音持续活跃的部分，无可用波形时取中后段。它不会判断谱面难点。取消整批不写入，完成后 Ctrl + Z 一次撤销。
 
@@ -47,6 +48,8 @@ Ctrl + Z 撤销，Ctrl + Y 或 Ctrl + Shift + Z 重做。保留最近 80 步选�
 配好多首后，点「从这里连播」按排名从当前曲第一段播到 B1，跳过未选段和缺视频的页。导出时可展开漏选段的点评列表，点击跳到对应页。导出视频和打包全部图片前会检查点评行数。
 
 「导出 → 选曲」默认导出当前曲的所有已选片段。改起止排名可导出连续多首，保留曲间的章节转场，省略片头和片尾。选中两首有片段的曲目时，勾选「只看衔接」可截取前一首末尾和后一首开头各 3 秒，片段不足时取实际长度。
+
+若出现「工程保存失败」，保留页面并重试。下载后可在新标签页打开 JSON，核对最新点评和成绩卡。导出叠图 ZIP 时可将起止同时留空。已填写的片段按 60 fps 取整后应为 6 至 108000 帧，清单终点不超过 24 小时。
 
 「最近工程」可切换、改名、复制或删除本地草稿。新分表和打开后编辑过的工程各自保存。首页点「继续上次编辑」恢复上次的草稿。旧版草稿仍可读取。若列表索引损坏，工坊会在同一路径下查找仍有正文的草稿。找回的条目可能缺少自定义名称或编辑时间。
 
@@ -160,6 +163,13 @@ python -B tests/reconnect.py
 
 | 命令 | 检查内容 |
 | --- | --- |
+| `python -B tests/media_refresh.py` | 补入其他曲目时保留播放点和音频扫描，在另一标签页改配后刷新素材库 |
+| `python -B tests/wave_recovery.py` | 自动选段与当前波形共用读取时取消、重试、旧结果迟到 |
+| `python -B tests/review_typing.py` | 50 曲 1000 页，连续输入时检查曲目状态计算次数、导航变化、撤销与重做 |
+| `python -B tests/draft_reconnect.py` | 草稿连接中断或首次打开失败后，再次输入并从首页恢复 |
+| `python -B tests/backup_retry.py` | 成绩卡编码失败时保留编辑，重试后实际下载、重开并核对草稿 |
+| `python -B tests/encoder_cancel.py` | 9 个编码或清理等待点，取消后立即同名重试，释放旧任务后复查成片 |
+| `python -B tests/zip_ranges.py` | 末页时长和清单时间上限、空页、临界 6 帧的实际 ZIP 与备用合成器预检 |
 | `python -B tests/batch_media.py` | 48 首后追加 2 首、自动选段、取消后重试与同名换片 |
 | `python -B tests/replay_project.py` | 60 张历史分表、1000 页、损坏末图与过期导入 |
 | `python -B tests/review_scale.py` | 1000 页长点评的全片检查耗时、保留堆、溢出定位和修改后的更新 |
@@ -172,6 +182,14 @@ python -B tests/reconnect.py
 | `python -B tests/repeated_frames.py` | 4K 分数帧率素材连续分页和回跳，记录重绘次数及逐帧解码摘要 |
 | `python -B tests/draft_exit.py` | 输入后立即刷新、跨标签页、工程名和旧草稿损坏 |
 | `python -B tests/screening.py` | 预览窗口适配、短音乐结束与回拖、切点、章节和逐页检查 |
+| `python -B tests/build_help.py` | 断网帮助页的发行指纹、模拟复制和剪贴板受限后的手动选择 |
+| `python -B tests/preview_events.py` | 长按标记、越界拖动、非法时间、同帧关闭重开和媒体释放 |
+| `python -B tests/preview_loop.py` | 短跨曲循环重复加载、播放并发和越界绘制 |
+| `python -B tests/preview_drift.py` | 模拟媒体时钟落后，核对暂停与终帧的画面颜色、时间 |
+| `python -B tests/preview_faults.py` | 纯音轨 MP4、过短演出、播放被拒后的普通和循环重试 |
+| `python -B tests/preview_recovery.py` | 注入视频帧绘制失败，检查停音、媒体释放、画布恢复与重试 |
+| `python -B tests/preview_scale.py` | 导入 1000 页，检查片段列表重用、末页跳转和关闭清理 |
+| `python -B tests/preview_exports.py` | 6 帧跨章节循环前后对比实际工程、叠图包和成片。默认离线版，可用 `--entry src` |
 | `python -B tests/preview_range.py` | 当前页与跨曲预览、拖动与快捷键、循环边界、返回编辑和工程不变性 |
 | `python -B tests/screen_resources.py` | 全片预览连跳 49 次、编辑页停止连播 25 次，检查未结束的读取和正常切歌时的复用 |
 | `python -B tests/continuity.py` | ZIP 清单与预检、草稿写入中断、跨目录选片、坏视频、首帧与异步移除 |
@@ -187,11 +205,13 @@ python -B tests/reconnect.py
 
 用 `python -B tests/stress.py --seconds 6 --modes ok probe video audio cancel partial write close ok` 检查读取卡住、取消、部分写入、写盘或提交失败和再次导出。该组需要有声输入。
 
+`encoder_cancel.py` 和 `output_stall.py` 使用浏览器私有文件系统。若浏览器在本地文件下不提供该接口，请使用本节的回环地址。跨标签页的 `media_refresh.py` 也需两个标签页共享本地存储。
+
 用 `python -B tests/stress.py --uhd --disk-profile --seconds 10 --pages 20 --modes slow` 测试 4K、24000/1001 fps 的 H.264 输入，需 FFmpeg 支持 libx264、AAC。重复选入同一段 10 秒素材，输出 200 秒、1080p60。写入使用浏览器私有文件系统和模拟的保存对话框。该测试不验证系统文件选择器。
 
 压力测试的默认 WebM 输入需 FFmpeg 的 libvpx 和 libopus，可用 `--seconds 15 --pages 20 --modes slow` 重复选入同一素材测试多页，`--silent` 使用无声输入，`--src` 测试开发页。长测会占用本地临时空间，默认约几百 MB。默认临时上下文可能将输出文件保存在内存中。加 `--disk-profile` 使用全新、测试后删除的用户数据目录，便于对照落盘时的进程内存。安装 psutil 后在 Linux 上每约 300 帧记录一次子进程树的 PSS，峰值仅代表采样结果，浏览器的 JS 堆读数也是估计值。
 
-`browser.py`、`assist.py`、`cues.py`、`cue_links.py`、`av_sync.py`、`output_stall.py`、`repeated_frames.py` 和 `stress.py` 可加 `--opus` 在缺少 AAC 编码器的环境中测试。该参数只替换测试页面内的音频编码器，发行版仍使用 AAC。正式验证应在支持 AAC 编码的桌面 Chrome / Edge 不带此参数运行，并另测原生文件选择器。
+`browser.py`、`assist.py`、`cues.py`、`cue_links.py`、`av_sync.py`、`output_stall.py`、`encoder_cancel.py`、`repeated_frames.py`、`preview_exports.py` 和 `stress.py` 可加 `--opus` 在缺少 AAC 编码器的环境中测试。该参数只替换测试页面内的音频编码器，发行版仍使用 AAC。正式验证应在支持 AAC 编码的桌面 Chrome / Edge 不带此参数运行，并另测原生文件选择器。
 
 ### 50 曲模拟工程
 

@@ -33,6 +33,12 @@ def check(browser, entry, kind):
         s.put({id:'ghost',name:'no file',when:123},['edit',draftKey,'ghost'])
       }
       const row={id:'A',rank:50,count:0,when:1,name:'custom'}
+      if(kind==='fields'){
+        row.count={toString:null}
+        row.rank=500
+        s.put({id:'B',name:'B',when:{valueOf:null,toString:null},count:-1,rank:0},
+          ['edit',draftKey,'B'])
+      }
       if(kind!=='lost'){
         const rows=kind==='partial'?[row]:[null,row,row,{...row,id:'gone'}]
         s.put({rows,last:'gone'},'recent:'+draftKey)
@@ -45,11 +51,14 @@ def check(browser, entry, kind):
     state=page.evaluate("""async()=>{
       try {
         const {rows,last}=await shelf('list')
-        return [rows.map(r=>r.id===currentDraft?'current':r.name), !!rows.find(r=>r.id===last)]
+        return [rows.map(r=>r.id===currentDraft?'current':r.name), !!rows.find(r=>r.id===last),
+          rows.every(r=>Number.isFinite(r.when) && r.rank===50 && r.count===0)]
       } catch {return 'blocked'}
     }""")
-    print(entry,kind,'[names, active]',state,'page errors',errors)
-    assert isinstance(state,list) and len(state[0])==4 and state[1]
+    visible=page.locator('.openRecent').count()
+    print(entry,kind,'[names, active, metadata]',state,'rendered rows',visible,'page errors',errors)
+    assert visible==4
+    assert isinstance(state,list) and len(state[0])==4 and state[1] and state[2]
     assert ('A' if kind=='lost' else 'custom') in state[0]
     page.click('#restoreDraft')
     page.wait_for_function('!shelfPending && !document.body.classList.contains("home")')
@@ -77,7 +86,7 @@ if __name__=='__main__':
         browser=launch(driver)
         failed=[]
         for entry in ['src/index.html','dist/B50模板工坊.html']:
-            for kind in ['lost','partial','malformed','pending']:
+            for kind in ['lost','partial','malformed','pending','fields']:
                 try:
                     check(browser,entry,kind)
                 except AssertionError as e:

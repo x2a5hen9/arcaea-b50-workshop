@@ -168,7 +168,14 @@ function download(blob, name) {
 // Cards are immutable for the lifetime of a board.
 const cardImages = new WeakMap();
 function projectData() {
-  if (atlas && !cardImages.has(atlas)) cardImages.set(atlas, atlas.toDataURL());
+  if (atlas && !cardImages.has(atlas)) {
+    // Canvas encoding may return "data:," instead of throwing. Never cache
+    // a failed snapshot or replace a good draft with an unreadable project.
+    const cards = atlas.toDataURL();
+    if (!cards.startsWith('data:image/png;base64,')) throw Error('成绩卡编码失败');
+    checkImageSize(cards, 1700, 1000, '工程成绩卡');
+    cardImages.set(atlas, cards);
+  }
   return {
     format: 'b50-overlay-v1',
     balance: $('balance').checked,
@@ -183,11 +190,15 @@ function projectData() {
   };
 }
 $('save').onclick = () => {
-  const json = JSON.stringify(projectData());
-  flushDraft();
-  download(new Blob([json], { type: 'application/json' }), 'B50-叠图工程.json');
-  dirty = false;
-  msg('工程已保存，不含音视频。');
+  try {
+    const json = JSON.stringify(projectData());
+    flushDraft();
+    download(new Blob([json], { type: 'application/json' }), 'B50-叠图工程.json');
+    dirty = false;
+    msg('工程已保存，不含音视频。');
+  } catch {
+    msg('工程保存失败，请保留当前页面并重试。');
+  }
 };
 pick('load', 'project', async (f) => {
   if (f.size > 160000000) throw Error('工程文件过大');

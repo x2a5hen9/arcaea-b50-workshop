@@ -160,7 +160,14 @@ function screenMedia(s, source, frame, prime = false) {
     return null;
   }
   entry.waitSince = null;
-  if (at >= el.duration && source.key !== 'show' && !source.cue) s.problem = '超出视频时长';
+  if (!source.cue) {
+    if (!el.videoWidth || !el.videoHeight) {
+      s.problem = (source.key === 'show' ? '曲前演出' : '谱面视频') + '没有可用画面';
+      return null;
+    }
+    if (at >= el.duration)
+      s.problem = source.key === 'show' ? '曲前演出超出视频时长' : '超出视频时长';
+  }
   return el;
 }
 function releaseScene(source, el, keep) {
@@ -222,6 +229,12 @@ function screenFrame(s, now) {
     s.position += (Math.max(0, now - s.then) * FPS) / 1000;
     if (s.range?.loop && s.position >= s.range.end) return screenSeek(s.range.start);
     s.frame = Math.min(last, Math.floor(s.position));
+    // Playback tolerates media clock drift. A still image must match its
+    // displayed frame, even for ranges shorter than that tolerance.
+    if (s.frame === last && !s.range?.loop) {
+      pauseScreen(s);
+      s.seek = true;
+    }
   }
   s.then = now;
   s.wait = false;
@@ -235,6 +248,15 @@ function screenFrame(s, now) {
   const active = new Set([item.audio, item.picture]);
   const keep = new Set([...active, warm?.audio, warm?.picture]);
   if (local < screenTransition(prev, item)) keep.add(prev?.picture);
+  // On a short two-scene loop the previous scene is also the next cut.
+  // Keep its paused media without seeking away from a transition snapshot.
+  if (
+    s.playing && s.range?.loop && prev && prev.offset <= s.range.start &&
+    s.range.start < item.offset && last < item.offset + item.n && last - s.frame < FPS * 1.5
+  ) {
+    for (const source of [prev.audio, prev.picture])
+      if (s.pool.has(source)) keep.add(source);
+  }
   for (const [source, { el }] of s.pool) {
     if (!keep.has(source)) {
       releaseScene(source, el, keep);
@@ -279,7 +301,26 @@ function screenFrame(s, now) {
 }
 function drawSoon(s) {
   cancelAnimationFrame(s.raf);
-  s.raf = requestAnimationFrame((now) => screenFrame(s, now));
+  s.raf = requestAnimationFrame((now) => {
+    try {
+      screenFrame(s, now);
+    } catch (error) {
+      // A decoder can lose its picture between readyState and drawImage.
+      // Never leave a detached audio clock running behind a frozen screen.
+      clearScreenMedia(s);
+      s.playing = s.wait = false;
+      s.seek = true;
+      s.item = s.layer = s.previous = null;
+      s.last = -1;
+      // Discard any unbalanced canvas save/clip left by the failed draw.
+      s.ctx.canvas.width = 1920;
+      $('screenHint').textContent = '预览中断，请重试或检查素材。';
+      $('screenHint').hidden = false;
+      $('filmPlay').textContent = '重试';
+      if (!['InvalidStateError', 'EncodingError', 'NotSupportedError'].includes(error.name))
+        throw error;
+    }
+  });
 }
 function screenSeek(frame) {
   const s = screening;
@@ -293,13 +334,23 @@ function screenSeek(frame) {
   s.then = performance.now();
   drawSoon(s);
 }
+function resumeScreen(s) {
+  // A rejected play() can be transient. Retry on a user gesture, never
+  // on every frame or on an automatic loop back to the start.
+  for (const entry of s.pool.values()) entry.failed = false;
+  s.playing = true;
+  s.then = performance.now();
+}
 function screenToggle() {
   const s = screening;
-  if (!s.playing && s.frame === (s.range?.end ?? s.plan.frames) - 1)
-    screenSeek(s.range?.start ?? 0);
-  s.playing = !s.playing;
-  s.then = performance.now();
-  if (!s.playing) pauseScreen(s);
+  if (s.playing) {
+    s.playing = false;
+    pauseScreen(s);
+    s.seek = true;
+  } else {
+    resumeScreen(s);
+    if (s.frame === (s.range?.end ?? s.plan.frames) - 1) return screenSeek(s.range?.start ?? 0);
+  }
   drawSoon(s);
 }
 
@@ -311,7 +362,7 @@ function screenStep(dir) {
   const index = Math.max(0, Math.min(s.items.length - 1, focus + dir));
   const item = s.items[index],
     prev = s.items[index - 1];
-  s.playing = true;
+  resumeScreen(s);
   screenSeek(Math.max(prev?.offset || 0, item.offset - 2 * FPS));
   s.target = index;
 }
@@ -337,23 +388,30 @@ function editScene() {
   } else $(kind === 'intro' ? 'introText' : 'chaptersOn').focus();
 }
 let screening = null;
+function clearScreenMedia(s) {
+  for (const [source, { el }] of s.pool) releaseScene(source, el, []);
+  s.pool.clear();
+}
 function stopScreen() {
   const s = screening;
   if (!s) return;
   screening = null;
   cancelAnimationFrame(s.raf);
-  for (const [source, { el }] of s.pool) releaseScene(source, el, []);
-  s.pool.clear();
+  clearScreenMedia(s);
+  for (const id of ['sceneList', 'sceneFrom', 'sceneTo']) $(id).replaceChildren();
   s.ctx.clearRect(0, 0, 1920, 1080);
 }
 function screenFilm(plan, initialScene = null) {
+  // The native close event can arrive after the next open. Release the
+  // previous session while we still own its media pool and frame callback.
+  stopScreen();
   const items = screeningPlan(plan);
-  const list = $('sceneList');
-  list.replaceChildren();
+  const list = document.createDocumentFragment();
   for (const item of items) {
     const label = [filmTime(item.offset), item.title, item.info].filter(Boolean).join('　');
-    list.add(new Option(label, String(item.index)));
+    list.append(new Option(label, String(item.index)));
   }
+  $('sceneList').replaceChildren(list);
   const ctx = $('screenCanvas').getContext('2d', { alpha: false });
   const now = performance.now();
   screening = {
@@ -398,7 +456,7 @@ $('screening').onkeydown = (e) => {
     return;
   if (screening.range && ['i', 'o'].includes(e.key.toLowerCase())) {
     e.preventDefault();
-    markPreview(e.key.toLowerCase() === 'i');
+    if (!e.repeat) markPreview(e.key.toLowerCase() === 'i');
     return;
   }
   if (e.code === 'Space') {
