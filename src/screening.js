@@ -70,10 +70,12 @@ function paintScreen(ctx, item, layer, local, media) {
   if (item.kind === 'tail') return paintEnding(ctx, layer, item.page.offset + local);
   if (item.kind === 'chapter' || item.kind === 'intro')
     return paintTitle(ctx, layer, local + (item.kind === 'chapter' ? item.clip.lead.intro : 0));
-  ctx.fillStyle = '#07091a';
+  ctx.fillStyle = 'black';
   ctx.fillRect(0, 0, 1920, 1080);
   if (item.kind === 'show') {
-    if (media) drawShow(ctx, media);
+    // With no opening title the first show fades up from the empty canvas.
+    const fade = item.index === 0 ? showFade(item.n) : 0;
+    if (media) drawShow(ctx, media, local < fade ? easeTitle((local + 1) / fade) : 1);
     return;
   }
   ctx.drawImage(layer, 0, 0);
@@ -287,7 +289,7 @@ function screenFrame(s, now) {
     if (item.picture !== item.audio) playScreenMedia(s, item.picture, picture);
   }
   const hint = $('screenHint');
-  const message = s.problem || (s.wait && now - s.readyAt > 250 ? '载入中…' : '');
+  const message = s.notice || s.problem || (s.wait && now - s.readyAt > 250 ? '载入中…' : '');
   if (!s.wait) s.readyAt = now;
   if (hint.textContent !== message) hint.textContent = message;
   hint.hidden = !message;
@@ -324,6 +326,7 @@ function drawSoon(s) {
 }
 function screenSeek(frame) {
   const s = screening;
+  s.notice = '';
   pauseScreen(s);
   s.target = null;
   s.frame = s.position = Math.min(
@@ -335,6 +338,7 @@ function screenSeek(frame) {
   drawSoon(s);
 }
 function resumeScreen(s) {
+  s.notice = '';
   // A rejected play() can be transient. Retry on a user gesture, never
   // on every frame or on an automatic loop back to the start.
   for (const entry of s.pool.values()) entry.failed = false;
@@ -396,6 +400,7 @@ function stopScreen() {
   const s = screening;
   if (!s) return;
   screening = null;
+  clearTimeout(s.noticeTimer);
   cancelAnimationFrame(s.raf);
   clearScreenMedia(s);
   for (const id of ['sceneList', 'sceneFrom', 'sceneTo']) $(id).replaceChildren();

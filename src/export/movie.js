@@ -40,20 +40,23 @@ async function* movieSamples(sink, times) {
     await closeMovieSource(source);
   }
 }
-async function* soundBlocks(M, audio, x, fadeIn, fadeOut) {
+async function* soundBlocks(M, audio, x, fadeIn, fadeOut, slice = null) {
   const extra = x.lead?.n || 0;
   const start = x.p.start - extra / FPS,
     frames = x.n + extra;
+  // Crop the read, keeping the original clock for fades and music envelopes.
+  const first = slice?.start ?? 0, endFrame = slice?.end ?? frames;
+  const untilTime = start + endFrame / FPS;
   // A short source contributes silence up front. Never borrow from the previous song.
   const head = Math.max(0, Math.round(-start * SR));
-  const source = audio
-    ? new M.AudioBufferSink(audio).buffers(Math.max(0, start), start + frames / FPS)
+  const source = audio && untilTime > 0
+    ? new M.AudioBufferSink(audio).buffers(Math.max(0, start + first / FPS), untilTime)
     : null;
   let item = null;
   try {
-    for (let k = 0; k < frames; k += 120) {
+    for (let k = first; k < endFrame; k += 120) {
       checkStop();
-      const length = Math.min(120, frames - k) * 800,
+      const length = Math.min(120, endFrame - k) * 800,
         from = start + k / FPS,
         until = from + length / SR;
       const ctx = source ? new OfflineAudioContext(2, length, SR) : null;
@@ -140,7 +143,10 @@ async function* showSamples(M, frames, { file, duration, start }) {
     input.dispose();
   }
 }
-async function makeMP4(list, total, tail, name) {
+function makeMP4(list, total, tail, name) {
+  return encodeMovie({ list, total, tail, name });
+}
+async function encodeMovie({ total, name, list = [], tail = null, excerpt = null }) {
   const M = Mediabunny;
   let writer = null,
     outputFile = null,
@@ -272,7 +278,7 @@ async function makeMP4(list, total, tail, name) {
         step = '合成声音';
         await jobRead(sound.add((await audio.next()).value));
         checkStop();
-        step = active ? '合成视频' : '合成片尾';
+        step = excerpt ? '合成片段' : active ? '合成视频' : '合成片尾';
       }
       await jobRead(pictures.add(frames / FPS, 1 / FPS, { keyFrame }));
       frames++;
@@ -283,6 +289,10 @@ async function makeMP4(list, total, tail, name) {
         await new Promise((r) => setTimeout(r, 0));
         last = performance.now();
       }
+    }
+    if (excerpt) {
+      step = '合成片段';
+      await renderExcerpt(M, ctx, excerpt, emitFrame);
     }
     const runs = pageRuns(list);
     let pageIndex = 0;
@@ -462,6 +472,7 @@ async function makeMP4(list, total, tail, name) {
     } else download(new Blob([target.buffer], { type: 'video/mp4' }), name);
     const result = '已导出 ' + (disk?.name || name) + '　·　' + clockText(total / FPS);
     $('status').textContent = result;
+    if (excerpt) return '已导出 · ' + clockText(total / FPS);
     msg(result);
   } catch (e) {
     jobWrites?.abort();
@@ -479,6 +490,7 @@ async function makeMP4(list, total, tail, name) {
     }
     if (abort) {
       $('status').textContent = '已取消导出。';
+      if (excerpt) return '已取消导出。';
       msg('已取消导出。');
       return;
     }
@@ -490,6 +502,7 @@ async function makeMP4(list, total, tail, name) {
         : e.name === 'Error' && /[一-龥]/.test(e.message)
           ? e.message
           : step + '失败，请检查素材或选择其他保存位置。');
+    if (excerpt) return error;
     if (active) go(active.r, active.j);
     $('rangeTabs').hidden = $('songRangeBox').hidden = $('untrimmed').hidden = true;
     $('status').textContent = error;

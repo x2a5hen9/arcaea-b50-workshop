@@ -25,6 +25,8 @@ python -B build.py
 
 「切换曲目」旁的「自动选段」批量处理已配视频、只有一页且起止时间全空的歌。每首可选 15、18 或 20 秒，短视频取实际时长。优先选择声音持续活跃的部分，无可用波形时取中后段。它不会判断谱面难点。取消整批不写入，完成后 Ctrl + Z 一次撤销。
 
+点「导出这段」可单独保存所选范围的 MP4。保留原片的翻页、转场、进度条和音量变化。预览静音只影响试听。
+
 「全片时间轴」按成片顺序列出有效选段和转场。点色条定位章节，点曲目回到对应页。缺视频时保留预计时长。
 
 - 「预览全片」可拖动进度，点「下个切点」从衔接前最多两秒看起。点「去编辑」回到当前位置。
@@ -128,7 +130,7 @@ Ctrl + Z 撤销，Ctrl + Y 或 Ctrl + Shift + Z 重做。保留最近 80 步选�
 | 自动选段、全片时间轴与撤销 | [assembly.js](src/assembly.js)、[history.js](src/history.js) |
 | 全片与片段预览、检查与时间目录 | [screening.js](src/screening.js)、[preview-range.js](src/preview-range.js)、[film-review.js](src/film-review.js) |
 | 逐曲编辑、播放与选段 | [editor.js](src/editor.js)、[media.js](src/media.js)、[trim.js](src/trim.js) |
-| 导出选项、叠图、MP4 | [dialog.js](src/export/dialog.js)、[images.js](src/export/images.js)、[movie.js](src/export/movie.js) |
+| 导出选项、叠图、MP4、片段 | [dialog.js](src/export/dialog.js)、[images.js](src/export/images.js)、[movie.js](src/export/movie.js)、[excerpt.js](src/export/excerpt.js) |
 | 备用合成器 | [视频合成器.py](视频合成器.py)，需要 Tk 和 FFmpeg |
 
 ### 新增一个分表格式
@@ -191,6 +193,7 @@ python -B tests/reconnect.py
 | `python -B tests/preview_scale.py` | 导入 1000 页，检查片段列表重用、末页跳转和关闭清理 |
 | `python -B tests/preview_exports.py` | 6 帧跨章节循环前后对比实际工程、叠图包和成片。默认离线版，可用 `--entry src` |
 | `python -B tests/preview_range.py` | 当前页与跨曲预览、拖动与快捷键、循环边界、返回编辑和工程不变性 |
+| `python -B tests/excerpt.py` | 导出预览范围，对照整片画面和音量，测试缺视频、取消与重试 |
 | `python -B tests/screen_resources.py` | 全片预览连跳 49 次、编辑页停止连播 25 次，检查未结束的读取和正常切歌时的复用 |
 | `python -B tests/continuity.py` | ZIP 清单与预检、草稿写入中断、跨目录选片、坏视频、首帧与异步移除 |
 | `python -B tests/inputs.py` | 旧版工程导入、坏输入、慢读覆盖、手选视频 |

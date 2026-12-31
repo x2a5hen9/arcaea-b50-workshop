@@ -21,11 +21,8 @@ function setPreviewMode(index) {
   $('screening').setAttribute('aria-label', part ? '片段预览' : '全片预览');
   $('sceneList').hidden = part;
   $('cutBack').hidden = $('cutNext').hidden = part || s.items.length < 2;
-  $('rangeScenes').hidden =
-    $('rangeBand').hidden =
-    $('rangeTimes').hidden =
-    $('rangeLoop').hidden =
-      !part;
+  for (const id of ['rangeScenes', 'rangeBand', 'rangeTimes', 'rangeLoop', 'rangeMovie'])
+    $(id).hidden = !part;
   $('screenMode').textContent = part ? '看全片' : '选片段';
   if (!part) {
     $('filmSeek').min = 0;
@@ -83,6 +80,7 @@ function updatePreviewRange() {
     $(id).setAttribute('aria-valuetext', screenTime(f));
   }
   $('rangeReset').disabled = start === low && end === high;
+  $('rangeMovie').title = '导出 MP4 · ' + clockText((end - start) / FPS);
 }
 
 function previewBoundary(left, frame) {

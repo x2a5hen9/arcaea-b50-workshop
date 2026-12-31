@@ -468,6 +468,7 @@
         <span class="sp"></span>
         <button type="button" class="slim" id="screenMode">选片段</button>
         <button type="button" class="slim plain" id="sceneEdit">去编辑</button>
+        <button type="button" class="slim main" id="rangeMovie" hidden>导出这段</button>
         <button class="plain slim" aria-label="关闭">✕</button>
       </form>
       <div id="screenBox">
@@ -719,7 +720,7 @@
       </details>
       <details>
         <summary>选段与翻页</summary>
-        <p>「片段预览」可跨曲试看。选好首尾片段，拖两端微调，或按 I / O 标记。只影响本次预览。</p>
+        <p>「片段预览」可跨曲试看。拖两端或按 I / O 选范围，点「导出这段」保存 MP4。</p>
         <p>「自动选段」优先选取声音持续活跃的片段。</p>
         <p>「全片时间轴」可预览、检查和复制时间目录。预览时空格暂停，暂停后用 ← / → 逐帧看。</p>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
@@ -822,6 +823,7 @@
     <script src="assembly.js"></script>
     <script src="film-review.js"></script>
     <script src="screening.js"></script>
+    <script src="export/excerpt.js"></script>
     <script src="preview-range.js"></script>
     <script src="main.js"></script>
   </body>
