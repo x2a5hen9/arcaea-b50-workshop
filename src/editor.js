@@ -9,7 +9,9 @@ function songProgress(r) {
   const duration = durations.get(file) ?? Infinity;
   const cut = pages.findIndex(
     (p) =>
-      !positioned(p) || p.end > duration + 0.01 || !validClip({ p, n: clipFrames(p.start, p.end) }),
+      !positioned(p) ||
+      pastVideoEnd(p.end, duration) ||
+      !validClip({ p, n: clipFrames(p.start, p.end) }),
   );
   if (cut >= 0) return ['trim', cut];
   const note = pages.findIndex((p) => !p.text.trim() || noteLineCount(p) > 11);

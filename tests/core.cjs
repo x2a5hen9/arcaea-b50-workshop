@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const rules = ['boards','patterns','recognition','metadata','matching','search','timeline','replay'].map(name =>
   fs.readFileSync(path.join(__dirname, '..', 'src', 'core', name + '.js'), 'utf8')
 );
-const { preferredFile, fileKey, chartKey, missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut, pairCharts, validDay, badgeUnits, replayFloor } = vm.runInNewContext(
-  rules.join('\n') + '\n;({preferredFile, fileKey, chartKey, missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut,pairCharts,validDay,badgeUnits,replayFloor})'
+const { preferredFile, fileKey, chartKey, missingCharts, videoSearch, makeVideoPrompt, matchLibrary, parseCorrection, estimatePtt, boardFormat, matchByRank, planClips, joins, pageRuns, turnLength, positioned, splitPoint, clipFrames,cutWindows,pastVideoEnd, withLeads, movieFrames, chapterOf, songRange, cutBoundary, canCut, pairCharts, validDay, badgeUnits, replayFloor } = vm.runInNewContext(
+  rules.join('\n') + '\n;({preferredFile, fileKey, chartKey, missingCharts,videoSearch,makeVideoPrompt,matchLibrary,parseCorrection,estimatePtt,boardFormat,matchByRank,planClips,joins,pageRuns,turnLength,positioned,splitPoint,clipFrames,cutWindows,pastVideoEnd,withLeads,movieFrames,chapterOf,songRange,cutBoundary,canCut,pairCharts,validDay,badgeUnits,replayFloor})'
 );
 
 const format = boardFormat(1920, 1750);
@@ -45,6 +45,16 @@ assert.equal(joins(clips[0],{...clips[1],r:49}),false)
 assert.equal(joins(clips[0],{...clips[1],p:{start:2.301,end:3}}),false)
 assert.equal(pageRuns([clips[0],{...clips[1],p:{start:2.299,end:3}}]).length,2)
 assert.ok(!positioned({start: 2, end: 1}));
+assert.equal(pastVideoEnd(9.03,9),false)
+assert.equal(pastVideoEnd(9.031,9),true)
+const review=(offsets,frames)=>Array.from(
+  cutWindows(offsets.map(offset=>({offset})),frames),
+  w=>[w.start,w.end],
+)
+assert.deepEqual(review([0],600),[])
+assert.deepEqual(review([0,60,180,420,750],798),[[0,540],[630,798]])
+assert.deepEqual(review([0,240,481],800),[[120,360],[361,601]])
+assert.equal(review(Array.from({length:50},(_,i)=>i*600),30000).length,49)
 const span={start:72.46,end:75.69}
 for(const time of [NaN,72,72.53,75.68,77]) assert.equal(splitPoint(span,time),null)
 assert.equal(splitPoint({start:1},1.3),null)

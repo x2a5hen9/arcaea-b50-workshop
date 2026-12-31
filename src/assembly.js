@@ -191,7 +191,7 @@ function filmPlan() {
         { kind: 'show', clip: x, info: tracks[r - 1].meta.name },
       );
     const row = tracks[r - 1];
-    const warning = !x.file ? '缺视频' : p.end > durations.get(x.file) + 0.01 ? '超出视频' : '';
+    const warning = !x.file ? '缺视频' : pastVideoEnd(p.end, durations.get(x.file)) ? '超出视频' : '';
     add(chapter, x.n, 'B' + r + (row.pages.length > 1 ? ' · 第 ' + (j + 1) + ' 页' : ''), open, {
       kind: 'clip',
       clip: x,

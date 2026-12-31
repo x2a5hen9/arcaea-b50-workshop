@@ -1,5 +1,54 @@
 'use strict';
 
+// One bookmark per open project. Retain just the range and timing keys, never
+// a film plan, object URL or media file. Editing text doesn't change the key.
+const previewBookmarks = new WeakMap();
+function previewTiming(items) {
+  return JSON.stringify(
+    items.map(({ kind, n, clip, page }) => [
+      kind, n, clip?.r, clip?.j, clip?.p.start, clip?.p.end, page?.key, page?.index,
+    ]),
+  );
+}
+
+function rememberPreview(s, editItem) {
+  let range = s.range;
+  if (!range && editItem && s.items.length > 1) {
+    // Recheck the nearest transition without replaying the entire review.
+    const cut = s.items.slice(1).reduce((a, b) =>
+      Math.abs(a.offset - s.frame) <= Math.abs(b.offset - s.frame) ? a : b,
+    );
+    const { start, end } = cutWindow(cut.offset, s.plan.frames);
+    if (s.frame < start || s.frame >= end) return previewBookmarks.delete(tracks);
+    const first = s.items.findIndex((i) => i.offset + i.n > start);
+    const last = s.items.findLastIndex((i) => i.offset < end);
+    range = { first, last, start, end, loop: false };
+  }
+  if (!range) {
+    if (editItem) previewBookmarks.delete(tracks);
+    return;
+  }
+  const r = editItem?.clip?.r ?? rank;
+  const j = editItem?.clip?.j ?? pg;
+  const { first, last, start, end, loop } = range;
+  const inRange = (i) =>
+    i.clip?.r === r && i.clip.j === j && i.offset < end && i.offset + i.n > start;
+  if (!editItem && !s.items.some(inRange)) {
+    previewBookmarks.delete(tracks);
+    return;
+  }
+  previewBookmarks.set(tracks, {
+    r, j, first, last, start, end, loop, timing: previewTiming(s.items),
+  });
+}
+
+function recallPreview(plan) {
+  const saved = previewBookmarks.get(tracks);
+  previewBookmarks.delete(tracks);
+  if (saved?.r === rank && saved.j === pg && saved.timing === previewTiming(plan.items)) return saved;
+  return null;
+}
+
 // All times are absolute film frames. Keep the original plan intact so a
 // cut through a transition still has its outgoing picture and audio lead-in.
 $('previewPart').onclick = () => {
@@ -14,13 +63,14 @@ $('previewPart').onclick = () => {
   screenFilm(plan, page >= 0 ? page : Math.max(0, first));
 };
 
-function setPreviewMode(index) {
+function setPreviewMode(index, saved = null) {
   const s = screening;
   const part = index !== null;
+  endCutReview(s);
   s.range = null;
   $('screening').setAttribute('aria-label', part ? '片段预览' : '全片预览');
   $('sceneList').hidden = part;
-  $('cutBack').hidden = $('cutNext').hidden = part || s.items.length < 2;
+  $('cutControls').hidden = part || s.items.length < 2;
   for (const id of ['rangeScenes', 'rangeBand', 'rangeTimes', 'rangeLoop', 'rangeMovie'])
     $(id).hidden = !part;
   $('screenMode').textContent = part ? '看全片' : '选片段';
@@ -40,8 +90,13 @@ function setPreviewMode(index) {
     $('sceneFrom').replaceChildren(options.cloneNode(true));
     $('sceneTo').replaceChildren(options);
   }
-  $('rangeLoop').setAttribute('aria-pressed', 'false');
-  setPreviewScenes(index, index);
+  setPreviewScenes(saved?.first ?? index, saved?.last ?? index);
+  if (saved) {
+    const { start, end, loop } = saved;
+    Object.assign(s.range, { start, end, loop });
+    updatePreviewRange();
+  }
+  $('rangeLoop').setAttribute('aria-pressed', String(s.range.loop));
 }
 
 // The seek bar spans the selected scenes. The handles narrow playback to

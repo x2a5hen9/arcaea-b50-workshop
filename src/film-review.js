@@ -38,7 +38,7 @@ function filmIssues(plan) {
                   ? '片段不足 0.1 秒'
                   : '片段超过 30 分钟';
         add('stop', label, text, visit(p.start == null ? 'clipIn' : 'clipOut'));
-      } else if (p.end > durations.get(file) + 0.03) {
+      } else if (pastVideoEnd(p.end, durations.get(file))) {
         add('stop', label, '终点超出视频', visit('clipOut'));
       }
       const lines = noteLineCount(p);

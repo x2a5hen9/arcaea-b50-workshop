@@ -76,7 +76,7 @@ function linkedPage(key) {
 function updateTimeline(duration, time) {
   const page = track().pages[pg],
     split = $('splitHere');
-  split.hidden = !duration || !positioned(page) || page.end > duration + 0.01;
+  split.hidden = !duration || !positioned(page) || pastVideoEnd(page.end, duration);
   split.disabled = !!trimDrag || track().pages.length >= 20 || splitPoint(page, time) === null;
   if (!duration) {
     for (const id of ['trimBand', 'trimStart', 'trimEnd', 'trimTip']) $(id).hidden = true;

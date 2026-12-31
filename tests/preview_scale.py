@@ -44,7 +44,8 @@ def check(tab,entry):
     tab.wait_for_function('screening.last===0 && screening.item.clip.r===50')
     tab.keyboard.press('Escape')
     tab.wait_for_function('!screening')
-    counts=js("[added,$('screening').querySelectorAll('option').length]")
+    counts=js("[added,$('sceneList').length+$('sceneFrom').length+$('sceneTo').length]")
+    assert js("Array.from($('filmRate').options,o=>o.value)")==['0.5','1','1.5','2']
     print(entry,'5 round trips ms',elapsed,'[inserted, retained]',counts)
     assert js('!dirty && initial===JSON.stringify(projectData())')
     return counts==[3000,0]

@@ -497,9 +497,24 @@
           <button class="slim plain" id="rangeReset" title="恢复所选片段的完整时长">重置</button>
         </div>
         <button class="slim" id="rangeLoop" aria-pressed="false" hidden>↻ 循环</button>
-        <button class="slim" id="cutBack" title="从切点前两秒试看">‹ 上个切点</button>
-        <button class="slim" id="cutNext" title="从切点前两秒试看">下个切点 ›</button>
+        <div id="cutControls" hidden>
+          <button class="slim" id="cutBack" title="从切点前两秒试看">‹ 上个切点</button>
+          <button class="slim" id="cutReview" aria-pressed="false" title="依次播放每个切点前后各两秒">连看转场</button>
+          <button class="slim" id="cutNext" title="从切点前两秒试看">下个切点 ›</button>
+        </div>
+        <select id="filmRate" aria-label="预览倍速" title="预览倍速">
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.5">1.5×</option>
+          <option value="2">2×</option>
+        </select>
         <button class="plain slim" id="filmMute">静音</button>
+        <button class="plain slim" id="filmFull" aria-label="全屏" title="全屏 (F)" aria-pressed="false">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M2 8V2H8 M12 2H18V8 M18 12V18H12 M8 18H2V12"/>
+            <path d="M8 2V8H2 M18 8H12V2 M12 18V12H18 M2 12H8V18"/>
+          </svg>
+        </button>
       </div>
     </dialog>
     <dialog id="recentDialog" aria-labelledby="recentTitle">
@@ -722,7 +737,8 @@
         <summary>选段与翻页</summary>
         <p>「片段预览」可跨曲试看。拖两端或按 I / O 选范围，点「导出这段」保存 MP4。</p>
         <p>「自动选段」优先选取声音持续活跃的片段。</p>
-        <p>「全片时间轴」可预览、检查和复制时间目录。预览时空格暂停，暂停后用 ← / → 逐帧看。</p>
+        <p>「全片时间轴」可检查素材、复制目录。预览全片时点「连看转场」，只看切点前后各两秒。</p>
+        <p>点「去编辑」改完点评，再开片段预览可重看。空格暂停，← / → 逐帧，F 全屏。</p>
         <p>空格播放或暂停，I / O 设起止点，← / → 微调，按住 Shift 每次 1 秒。</p>
         <p>滚轮缩放波形，Shift + 滚轮平移。拖选段中间可整段移动，按住 Alt 可单独调整当前页。</p>
         <p>「在此分页」从播放位置拆成两页，点评留在前页。用 **文字** 高亮重点。</p>
@@ -823,6 +839,7 @@
     <script src="assembly.js"></script>
     <script src="film-review.js"></script>
     <script src="screening.js"></script>
+    <script src="preview-controls.js"></script>
     <script src="export/excerpt.js"></script>
     <script src="preview-range.js"></script>
     <script src="main.js"></script>

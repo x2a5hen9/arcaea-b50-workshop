@@ -118,7 +118,7 @@ async function checkShow(M, row) {
     const v = await jobRead(input.getPrimaryVideoTrack());
     if (!v || !(await jobRead(v.canDecode()))) throw Error('演出视频无法解码');
     const duration = await jobRead(v.computeDuration());
-    if (row.show.end > duration + 0.03) throw Error('演出选段超过视频时长');
+    if (pastVideoEnd(row.show.end, duration)) throw Error('演出选段超过视频时长');
     return { file, duration, start: row.show.start };
   } finally {
     input.dispose();
@@ -204,7 +204,7 @@ async function encodeMovie({ total, name, list = [], tail = null, excerpt = null
         input.dispose();
         input = null;
       }
-      if (x.p.end > checked.get(x.file) + 0.03) throw Error('终点超过原视频长度，请缩短选段。');
+      if (pastVideoEnd(x.p.end, checked.get(x.file))) throw Error('终点超过原视频长度，请缩短选段。');
       if (x.lead?.show) {
         step = '检查曲前演出';
         shows.set(x.r, await checkShow(M, tracks[x.r - 1]));

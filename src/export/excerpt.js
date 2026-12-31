@@ -46,7 +46,9 @@ async function* excerptPictures(M, source, first, end) {
     if (!track || !(await jobRead(track.canDecode()))) throw Error(label + '无法解码');
     const duration = await jobRead(track.computeDuration());
     const limit = Math.min(offset + n, end);
-    if (start + (limit - offset) / FPS > duration + 0.03) throw Error(label + '超出视频时长');
+    // At the source boundary validate the actual edit, before frame rounding.
+    const until = limit === offset + n ? source.end : start + (limit - offset) / FPS;
+    if (pastVideoEnd(until, duration)) throw Error(label + '超出视频时长');
     function* times() {
       for (let f = first; f < limit; f++)
         yield Math.min(start + (f - offset) / FPS, duration - 0.0001);

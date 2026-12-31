@@ -202,7 +202,10 @@ async function matchCueFiles(files, selected) {
     if (!current()) return;
     const duration = durations.get(key);
     if (!(duration > 0)) issues.add(show ? '缺少可用画面' : '缺少可用音轨');
-    else if (slot.cue.start >= duration || slot.cue.end > duration + 0.03)
+    else if (
+      slot.cue.start >= duration ||
+      (show ? pastVideoEnd(slot.cue.end, duration) : slot.cue.end > duration + 0.03)
+    )
       issues.add('文件时长不足');
     else ready.push([slot, file]);
   }

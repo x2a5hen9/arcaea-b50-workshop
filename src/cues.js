@@ -225,7 +225,10 @@ function editedCue() {
       fall: num('cueFall', 0),
     };
     const cue = show ? readCue(raw, true) : readMusic(raw, cueSession.key);
-    if (cue.start >= cuePlayer.duration || cue.end > cuePlayer.duration + 0.001)
+    if (
+      cue.start >= cuePlayer.duration ||
+      (show ? pastVideoEnd(cue.end, cuePlayer.duration) : cue.end > cuePlayer.duration + 0.001)
+    )
       throw Error('所选时间超出文件时长。');
     return cue;
   } catch (e) {

@@ -52,7 +52,7 @@ function trimStatus() {
   const tooLong =
     !video.hidden &&
     Number.isFinite(video.duration) &&
-    (x.end > video.duration + 0.01 || x.start >= video.duration);
+    (pastVideoEnd(x.end, video.duration) || x.start >= video.duration);
   const ok = x.start != null && x.end != null && !invalid && !tooLong;
   $('markIn').disabled = $('markOut').disabled = video.hidden || video.readyState < 1;
   $('audition').disabled = $('markIn').disabled || !ok;
@@ -95,7 +95,7 @@ function nextPreviewPage() {
   for (let i = pg + 1; i < pages.length; i++) {
     const p = pages[i];
     if (p.start == null && p.end == null) continue;
-    return positioned(p) && p.end <= video.duration + 0.01 ? i : -1;
+    return positioned(p) && !pastVideoEnd(p.end, video.duration) ? i : -1;
   }
   return -1;
 }
@@ -164,7 +164,7 @@ function advancePreview() {
     previewEnding(false);
     return false;
   }
-  if (next < 0 || track().pages[next].end > video.duration + 0.01) {
+  if (next < 0 || pastVideoEnd(track().pages[next].end, video.duration)) {
     if (next >= 0) msg('选段超过视频时长');
     cancelPreview();
     video.pause();
@@ -201,7 +201,7 @@ $('audition').onclick = () => {
 async function startClip() {
   previewTurn = null;
   const p = track().pages[pg];
-  if (p.end > video.duration + 0.01 || p.start >= video.duration) {
+  if (pastVideoEnd(p.end, video.duration) || p.start >= video.duration) {
     cancelPreview();
     video.pause();
     msg('选段超过视频时长');

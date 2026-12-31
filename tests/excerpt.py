@@ -87,6 +87,7 @@ def check(tab, entry, folder, opus):
     tab.click('#export')
     whole, levels = recording(tab, '#makeMovie', 912, opus)
     tab.click('#previewPart')
+    tab.select_option('#filmRate', '2')  # preview speed must never alter MP4 output
     tab.select_option('#sceneFrom', '0')
     tab.select_option('#sceneTo', '7')
     frame = 96*54*3

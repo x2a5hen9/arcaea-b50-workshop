@@ -1,6 +1,25 @@
 'use strict';
 const FPS = 60,
   SR = 48000;
+// MP4 metadata and the last decoded video timestamp can differ slightly.
+// Keep this in sync with the offline compositor's 30 ms allowance.
+function pastVideoEnd(end, duration) {
+  return end > duration + 0.03;
+}
+function cutWindow(at, frames) {
+  return { start: Math.max(0, at - 2 * FPS), end: Math.min(frames, at + 2 * FPS) };
+}
+// The review player skips only the gaps between these half-open intervals.
+function cutWindows(items, frames) {
+  const windows = [];
+  for (let i = 1; i < items.length; i++) {
+    const { start, end } = cutWindow(items[i].offset, frames);
+    const prev = windows.at(-1);
+    if (prev && start <= prev.end) prev.end = end;
+    else windows.push({ start, end });
+  }
+  return windows;
+}
 function positioned(p) {
   return p.start != null && p.end != null && p.start < p.end;
 }
